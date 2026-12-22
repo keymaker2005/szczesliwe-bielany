@@ -26,6 +26,8 @@
   osobny przycisk (Shift), pieszo ten sam przycisk to bieg; do wzięcia jest każde auto: z ruchu, zaparkowane (Gang.hotwire) i
   własne porzucone (Gang.goBack); strzałki na jezdni usunięte; ekran na jednej siatce (hud.js): pasek zadania z zegarem, stan,
   mapa, cztery przyciski w stałych rogach. Klatki pokazuje ekran końcowy albo ?fps.
+- Dźwięk na telefonie: js/gang/loud.js (gra także przy wyciszonym dzwonku; po przerwaniu wraca przy pierwszym dotknięciu;
+  wyłącznik na ekranie startowym). Na prawdziwym iPhonie jeszcze niesprawdzone.
 - iPhone, czarny ekran (22.12, zrzuty autora): Safari traciło kartę przy pierwszej zmianie rozmiaru obrazu, bo
   storeMultisampledColorBuffer = false (bufory ulotne) psuje się w WebKit 27.2; w main.js wyłączone dla WebKit. Ten sam
   zapis jest w 1.1 na bielany.zbigniew.ai (tam pada przy obrocie telefonu lub zmianie rozmiaru okna; nie poprawione).

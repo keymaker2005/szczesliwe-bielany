@@ -116,14 +116,19 @@ function createHud({ minimap }) {
       if (fps) { const f = (fpsEl ??= document.getElementById('hud-fps'))?.textContent; if (ch('fps', f)) fps.textContent = `${f} kl./s`; }
     },
     // full-screen texts; each resolves when the player goes on
-    title(touch) {
+    title(touch, sound = null) {
       return new Promise((go) => {
         const b = el('button', 'g-go', 'Wsiadasz?');
         b.type = 'button';
         const keys = el('p', 'g-keys', touch
           ? 'Lewy kciuk: gałka, auto trzyma prędkość ruchu. Prawy: gaz, strzał, ręczny, drzwi. Pieszo gaz to bieg.'
           : 'WSAD jazda i chodzenie · Shift gaz i bieg · Spacja ręczny · F drzwi · lewy przycisk myszy strzał · M mapa · N dźwięk');
-        cover.replaceChildren(el('h1', '', 'Szczęśliwe Bielany'), el('p', 'g-motto', 'Zbrodnia trzyma ludzi krótko.'), b, keys,
+        // the switch for the sound: a phone has no key for it
+        const ear = el('button', 'g-ear'), tell = () => { ear.textContent = `Dźwięk: ${sound.on ? 'włączony' : 'wyłączony'}`; ear.setAttribute('aria-pressed', String(sound.on)); };
+        ear.type = 'button'; ear.hidden = !sound;
+        if (sound) { tell(); ear.addEventListener('click', () => { sound.set(!sound.on); tell(); }); }
+        const go1 = el('div', 'g-start'); go1.append(b, ear);
+        cover.replaceChildren(el('h1', '', 'Szczęśliwe Bielany'), el('p', 'g-motto', 'Zbrodnia trzyma ludzi krótko.'), go1, keys,
           el('p', 'g-fine', 'Wersja próbna 2.0, jedno zlecenie. Przemoc i brzydkie słowa, od 16 lat. Ludzie, gangi i zdarzenia są zmyślone.'));
         cover.className = 'g-cover on title';
         b.addEventListener('click', () => { cover.className = 'g-cover'; go(); }, { once: true });

@@ -20,6 +20,7 @@ import { createMarkers } from './markers.js';
 import { blocked, trace } from './sight.js';
 import { Voices, LINES } from './voices.js';
 import { Pilot } from './pilot.js';
+import { keepLoud } from './loud.js';
 import { createSolids, HULL } from './solids.js';
 
 const GUN = { rate: 0.27, clip: 12, reload: 1.35, range: 62, person: 38, car: 11 };
@@ -47,6 +48,7 @@ class Gang {
     this.heat = new Heat(JOB.heat);
     this.hud = createHud({ minimap: document.getElementById('minimap-canvas') });
     this.voices = new Voices(this.audio, this.hud);
+    this.loud = keepLoud(this.audio);
     this.voices.fetchAll();
     this.pilot = new Pilot();
     this.markers = createMarkers({ hud: this.hud, surfaceY, camera: () => this.cameras.camera });
@@ -566,8 +568,8 @@ class Gang {
   async begin(first = true) {
     this.cover(true);
     if (first) {
-      await this.hud.title(this.touch.available);
-      this.audio.unlock();
+      await this.hud.title(this.touch.available, this.loud);
+      this.loud.start();
       const heard = this.voices.load();
       this.log('start');
       // the first cards wait a moment for their recordings, so that the job is heard and not read
