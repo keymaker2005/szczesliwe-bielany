@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { GANG } from './quality.js';
 import {
   Fn,
   float,
@@ -909,6 +910,7 @@ class PersonCrowd {
       return { pose, mesh, count: 0, max: maxCount };
     });
     this.meshes = this.lods.map((l) => l.mesh);
+    this.ended = 0;
   }
 
   begin() {
@@ -923,8 +925,11 @@ class PersonCrowd {
   }
 
   end() {
+    const hide = GANG && this.ended++ > 0; // 1.1 hides crowds itself (shared-taxi.js, film.js)
     for (const l of this.lods) {
       l.mesh.count = l.count;
+      // an empty crowd is no draw in the view and in each shadow cascade (but not in the first frame, the warm-up one)
+      if (hide) l.mesh.visible = l.count > 0;
       if (l.count === 0) continue;
       const attr = l.pose.value;
       attr.clearUpdateRanges();

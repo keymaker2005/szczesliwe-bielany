@@ -7,20 +7,42 @@
   <link rel="icon" href="data:," />
   <meta name="description" content="Szczęśliwe Bielany: Bielany (Warszawa) wzdłuż M1 — Stare Bielany, Wawrzyszew, Młociny — w 3D w przeglądarce, słoneczny dzień złotej polskiej jesieni. Pieszo, autem, rowerem i helikopterem. three.js, WebGPU, TSL." />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-  <!-- three.js dev branch pinned to commit fae8734 (2026-10-24); r186.1 is too old for this code. Served by jsDelivr. -->
+  <!-- three.js r187 (npm 0.187.0, 2026-10-30), the first release with what this code needs; before it a commit of the dev branch, fae8734. Served by jsDelivr. -->
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/gh/mrdoob/three.js@fae873455dff9602a916b4d2e8a985921448b62a/build/three.webgpu.js",
-        "three/webgpu": "https://cdn.jsdelivr.net/gh/mrdoob/three.js@fae873455dff9602a916b4d2e8a985921448b62a/build/three.webgpu.js",
-        "three/tsl": "https://cdn.jsdelivr.net/gh/mrdoob/three.js@fae873455dff9602a916b4d2e8a985921448b62a/build/three.tsl.js",
-        "three/addons/": "https://cdn.jsdelivr.net/gh/mrdoob/three.js@fae873455dff9602a916b4d2e8a985921448b62a/examples/jsm/"
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js",
+        "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js",
+        "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.tsl.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
       }
     }
   </script>
   <!-- Fetch the city modules in parallel before stylesheets; the module graph controls evaluation order. -->
   <link rel="modulepreload" href="./js/bielany-geodata.js" />
+  <link rel="modulepreload" href="./js/world-cut.js" />
   <link rel="modulepreload" href="./js/city-config.js" />
+  <link rel="modulepreload" href="./js/quality.js" />
+  <link rel="modulepreload" href="./js/static-chunks.js" />
+  <link rel="modulepreload" href="./js/governor.js" />
+  <link rel="modulepreload" href="./js/rescue.js" />
+  <link rel="modulepreload" href="./js/gang/car-model.js" />
+  <link rel="modulepreload" href="./js/gang/dressing.js" />
+  <link rel="modulepreload" href="./js/gang/drive.js" />
+  <link rel="modulepreload" href="./js/gang/fx.js" />
+  <link rel="modulepreload" href="./js/gang/hud.js" />
+  <link rel="modulepreload" href="./js/gang/index.js" />
+  <link rel="modulepreload" href="./js/gang/life.js" />
+  <link rel="modulepreload" href="./js/gang/markers.js" />
+  <link rel="modulepreload" href="./js/gang/patrol.js" />
+  <link rel="modulepreload" href="./js/gang/pilot.js" />
+  <link rel="modulepreload" href="./js/gang/places.js" />
+  <link rel="modulepreload" href="./js/gang/people.js" />
+  <link rel="modulepreload" href="./js/gang/rules.js" />
+  <link rel="modulepreload" href="./js/gang/sight.js" />
+  <link rel="modulepreload" href="./js/gang/solids.js" />
+  <link rel="modulepreload" href="./js/gang/sounds.js" />
+  <link rel="modulepreload" href="./js/gang/voices.js" />
   <link rel="modulepreload" href="./js/gps-route.js" />
   <link rel="modulepreload" href="./js/missions.js" />
   <link rel="modulepreload" href="./js/mission-marker.js" />
@@ -88,6 +110,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&amp;family=Overpass:wght@600;700&amp;display=swap" />
   <link rel="stylesheet" href="./css/style.css?v=20261022-repo-link" />
+  <link rel="stylesheet" href="./css/gang.css" />
 </head>
 <body>
   <!-- Icon sprite (24 × 24 stroke icons, drawn in currentColor) -->

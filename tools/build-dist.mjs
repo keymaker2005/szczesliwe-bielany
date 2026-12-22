@@ -15,7 +15,7 @@ const OUT = path.resolve(process.argv[2] || path.join(ROOT, 'dist'));
 
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
-for (const item of ['index.html', 'LICENSE', 'css', 'js']) {
+for (const item of ['index.html', 'LICENSE', 'css', 'js', 'glosy']) {
   fs.cpSync(path.join(ROOT, item), path.join(OUT, item), { recursive: true });
 }
 // The ?film showreel (js/film.js, js/film-plan.js) records on localhost only: not published
@@ -24,7 +24,7 @@ for (const f of ['film.js', 'film-plan.js', 'film-webm.js']) fs.rmSync(path.join
 // with a newer page (seen after the 1.5 deploy: the new index.html ran with the old main.js)
 const head = spawnSync('git', ['-C', ROOT, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' });
 const BUILD = (head.stdout || '').trim() || String(Date.now());
-const versioned = (text) => text.replace(/(["'])(\.\.?\/(?:js\/|css\/)?[\w-]+\.(?:js|css))(?:\?v=[^"']*)?\1/g, (m, q, url) => `${q}${url}?v=${BUILD}${q}`);
+const versioned = (text) => text.replace(/(["'])(\.\.?\/(?:js\/|css\/)?(?:gang\/)?[\w-]+\.(?:js|css))(?:\?v=[^"']*)?\1/g, (m, q, url) => `${q}${url}?v=${BUILD}${q}`);
 const walkFiles = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walkFiles(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 for (const file of walkFiles(OUT)) {
   if (!/\.(js|html)$/.test(file)) continue;

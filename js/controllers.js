@@ -1258,4 +1258,4 @@ class ThirdPersonControllerManager {
   }
 }
 
-export { ThirdPersonControllerManager };
+export { buildingContact, collisionBody, ThirdPersonControllerManager };

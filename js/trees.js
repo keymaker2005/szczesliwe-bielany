@@ -1,3 +1,4 @@
+import { GANG, LOW } from './quality.js';
 import * as THREE from 'three/webgpu';
 import { createTreeMaterial } from './tsl-materials.js';
 
@@ -808,19 +809,21 @@ function buildTreeGeometries(speciesIndex, variant, tileMeters) {
 // =====================================================================================================================
 // 5. TREE FIELD: per-tree level of detail, with spatial cells culled separately in the view and shadow passes
 // =====================================================================================================================
-const TREE_CELL_SIZE = 200;
+// 2.0: cells of 400 m: every cell is one draw per species, level and pass (view and two cascades), the trees' own cost
+// was ~70 draws a frame; the instances of a bigger cell that are out of view cost the graphics chip next to nothing
+const TREE_CELL_SIZE = GANG ? 400 : 200;
 // Bielany has ~27 000 surveyed trees, thick woods among them (Las Bielański), several times Midtown's density: the
 // levels switch nearer than for the original's street trees
-const LOD_NEAR = 60; // full detail within (m)
-const LOD_MID = 180; // coarse cards & branches within; whole-crown cards beyond
+const LOD_NEAR = LOW ? 26 : GANG ? 42 : 60; // full detail within (m)
+const LOD_MID = LOW ? 105 : GANG ? 165 : 180; // coarse cards & branches within; whole-crown cards beyond
 const LOD_HYSTERESIS = 6;
 // Draw distance per tier (0 park & plaza, 1 avenue & esplanade, 2 cross-street); at street level everything beyond
 // LOW_CUTOFF is behind the buildings anyway
 const MAX_DIST = [1400, 1000, 750];
-const LOW_CUTOFF = 750;
+const LOW_CUTOFF = LOW ? 420 : GANG ? 620 : 750;
 // Step 2.1 tripled the trees (~78 000): beyond THIN_DIST two trees in five are left out (a wood still reads as a wood
 // from the helicopter), and the whole-crown cards of the far level cast no shadow
-const THIN_DIST = 450;
+const THIN_DIST = LOW ? 160 : GANG ? 280 : 450;
 const THIN_SHARE = 0.4;
 
 function hashPos(x, y, z) {

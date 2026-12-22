@@ -1,0 +1,332 @@
+[
+ {
+  "plik": "r_karta1",
+  "glos": "rysiek",
+  "tekst": "Masz auto, prawo jazdy i dług. Auto nie jest twoje."
+ },
+ {
+  "plik": "r_karta2",
+  "glos": "rysiek",
+  "tekst": "Jest robota: paczka ze Starych Bielan na Młociny. Trzy minuty."
+ },
+ {
+  "plik": "r_karta3",
+  "glos": "rysiek",
+  "tekst": "Nie pytasz, co w środku. Nie spóźniasz się. Nie przywozisz pał."
+ },
+ {
+  "plik": "r_auto",
+  "glos": "rysiek",
+  "tekst": "Auto stoi pod blokiem, kluczyki w środku. Nie twoje, więc nie płacz po nim."
+ },
+ {
+  "plik": "r_start",
+  "glos": "rysiek",
+  "tekst": "Trzy minuty. Potem dzwonię do twojej matki."
+ },
+ {
+  "plik": "r_lewo",
+  "glos": "rysiek",
+  "tekst": "Zaraz w lewo."
+ },
+ {
+  "plik": "r_lewo_teraz",
+  "glos": "rysiek",
+  "tekst": "Teraz! W lewo!"
+ },
+ {
+  "plik": "r_prawo",
+  "glos": "rysiek",
+  "tekst": "Zaraz w prawo."
+ },
+ {
+  "plik": "r_prawo_teraz",
+  "glos": "rysiek",
+  "tekst": "Teraz! W prawo!"
+ },
+ {
+  "plik": "r_prosto",
+  "glos": "rysiek",
+  "tekst": "Prosto i nie kombinuj."
+ },
+ {
+  "plik": "r_zawroc",
+  "glos": "rysiek",
+  "tekst": "Nie w tę stronę. Zawracaj."
+ },
+ {
+  "plik": "r_polowa",
+  "glos": "rysiek",
+  "tekst": "Połowa drogi. Nie zwalniaj."
+ },
+ {
+  "plik": "r_minuta",
+  "glos": "rysiek",
+  "tekst": "Minuta. Ciśnij."
+ },
+ {
+  "plik": "r_pol_minuty",
+  "glos": "rysiek",
+  "tekst": "Pół minuty. Szukam numeru do twojej matki."
+ },
+ {
+  "plik": "r_dziesiec",
+  "glos": "rysiek",
+  "tekst": "Dziesięć sekund."
+ },
+ {
+  "plik": "r_po_czasie",
+  "glos": "rysiek",
+  "tekst": "Po czasie. Stówa za każdą minutę."
+ },
+ {
+  "plik": "r_ogon",
+  "glos": "rysiek",
+  "tekst": "Masz ogon. Nie przywoź mi go."
+ },
+ {
+  "plik": "r_bez_pal",
+  "glos": "rysiek",
+  "tekst": "Mówiłem: bez pał. Zgub ich i wróć."
+ },
+ {
+  "plik": "r_czysto",
+  "glos": "rysiek",
+  "tekst": "Czysto. Wracaj z paczką."
+ },
+ {
+  "plik": "r_blisko",
+  "glos": "rysiek",
+  "tekst": "Nocznickiego, za pętlą. Nie trąb."
+ },
+ {
+  "plik": "r_urwalo",
+  "glos": "rysiek",
+  "tekst": "Słyszę, że coś się urwało. Potrącę."
+ },
+ {
+  "plik": "r_zlom",
+  "glos": "rysiek",
+  "tekst": "Ten złom zaraz stanie. Bierz inny."
+ },
+ {
+  "plik": "r_strzelaj",
+  "glos": "rysiek",
+  "tekst": "Strzelaj, nie gadaj."
+ },
+ {
+  "plik": "r_kasa",
+  "glos": "rysiek",
+  "tekst": "Bierz kasę i znikaj."
+ },
+ {
+  "plik": "r_wygrana",
+  "glos": "rysiek",
+  "tekst": "Dojechało. Dziś jesz."
+ },
+ {
+  "plik": "r_wygrana_zlom",
+  "glos": "rysiek",
+  "tekst": "Dojechało. Auto na złom, ty jeszcze nie."
+ },
+ {
+  "plik": "r_wygrana_pozno",
+  "glos": "rysiek",
+  "tekst": "Dojechało, ale po czasie. Policzyłem to sobie."
+ },
+ {
+  "plik": "r_koniec_czas",
+  "glos": "rysiek",
+  "tekst": "Za późno. Oddałem robotę komuś, kto ma zegarek."
+ },
+ {
+  "plik": "r_koniec_pudlo",
+  "glos": "rysiek",
+  "tekst": "Halo? Nie znam takiego nazwiska."
+ },
+ {
+  "plik": "r_koniec_trup",
+  "glos": "rysiek",
+  "tekst": "Halo? Halo? No trudno."
+ },
+ {
+  "plik": "b_czterech",
+  "glos": "bohater",
+  "tekst": "Czterech. Na jedną paczkę."
+ },
+ {
+  "plik": "b_blacha",
+  "glos": "bohater",
+  "tekst": "Blacha poszła. Dalej z buta."
+ },
+ {
+  "plik": "b_jeden_mniej",
+  "glos": "bohater",
+  "tekst": "Jeden mniej."
+ },
+ {
+  "plik": "b_lezal",
+  "glos": "bohater",
+  "tekst": "Ktoś leżał. Nie patrzę."
+ },
+ {
+  "plik": "b_zielone",
+  "glos": "bohater",
+  "tekst": "Miał zielone. Było."
+ },
+ {
+  "plik": "b_wycieraczki",
+  "glos": "bohater",
+  "tekst": "Wycieraczki to rozmażą."
+ },
+ {
+  "plik": "b_wysiadka",
+  "glos": "bohater",
+  "tekst": "Wysiadka!"
+ },
+ {
+  "plik": "b_autobus",
+  "glos": "bohater",
+  "tekst": "Autobusem pan wróci."
+ },
+ {
+  "plik": "b_ubezpieczone",
+  "glos": "bohater",
+  "tekst": "Ubezpieczone? To o co chodzi."
+ },
+ {
+  "plik": "b_przeladowanie",
+  "glos": "bohater",
+  "tekst": "Przeładowuję!"
+ },
+ {
+  "plik": "b_dostalem",
+  "glos": "bohater",
+  "tekst": "Kurwa, dostałem!"
+ },
+ {
+  "plik": "b_cisza",
+  "glos": "bohater",
+  "tekst": "Cisza. Kasa leży."
+ },
+ {
+  "plik": "p_widze1",
+  "glos": "radio",
+  "tekst": "Widzę go. Jedzie na Młociny."
+ },
+ {
+  "plik": "p_widze2",
+  "glos": "radio",
+  "tekst": "Mam go przed sobą."
+ },
+ {
+  "plik": "p_zgubil1",
+  "glos": "radio",
+  "tekst": "Zgubiłem go. Sprawdzam podwórka."
+ },
+ {
+  "plik": "p_zgubil2",
+  "glos": "radio",
+  "tekst": "Nie ma go. Krążymy."
+ },
+ {
+  "plik": "p_odpuszcza",
+  "glos": "radio",
+  "tekst": "Odpuszczamy. Wracamy na patrol."
+ },
+ {
+  "plik": "p_wsparcie",
+  "glos": "radio",
+  "tekst": "Potrzebuję drugiego wozu!"
+ },
+ {
+  "plik": "p_rozbity",
+  "glos": "radio",
+  "tekst": "Rozbiłem się. Nie jadę dalej."
+ },
+ {
+  "plik": "p_stoj1",
+  "glos": "radio",
+  "tekst": "Zatrzymaj pojazd!"
+ },
+ {
+  "plik": "p_stoj2",
+  "glos": "radio",
+  "tekst": "Na pobocze! Natychmiast!"
+ },
+ {
+  "plik": "p_areszt",
+  "glos": "radio",
+  "tekst": "Ręce na kierownicę! Nie ruszaj się!"
+ },
+ {
+  "plik": "o_kasy_nie_ma",
+  "glos": "odbiorca",
+  "tekst": "Paczka jest, kasy nie ma. Możesz iść. Albo i nie."
+ },
+ {
+  "plik": "g_bierz",
+  "glos": "bandyta1",
+  "tekst": "Bierz go!"
+ },
+ {
+  "plik": "g_dostalem",
+  "glos": "bandyta1",
+  "tekst": "Dostałem!"
+ },
+ {
+  "plik": "g_z_boku",
+  "glos": "bandyta2",
+  "tekst": "Z boku go, z boku!"
+ },
+ {
+  "plik": "g_gdzie",
+  "glos": "bandyta2",
+  "tekst": "Gdzie on jest?!"
+ },
+ {
+  "plik": "k_auto1",
+  "glos": "kierowca",
+  "tekst": "Co pan robi?! To moje auto!"
+ },
+ {
+  "plik": "k_auto2",
+  "glos": "kierowczyni",
+  "tekst": "Zostaw to! Ludzie, policja!"
+ },
+ {
+  "plik": "f_debil",
+  "glos": "przechodzien",
+  "tekst": "Patrz, jak jedziesz, debilu!"
+ },
+ {
+  "plik": "f_wariat",
+  "glos": "przechodnia",
+  "tekst": "Wariat! Zabije kogoś!"
+ },
+ {
+  "plik": "f_uciekaj",
+  "glos": "przechodzien",
+  "tekst": "Uciekaj! On strzela!"
+ },
+ {
+  "plik": "p_poscig1",
+  "glos": "radio",
+  "tekst": "Skręca! Trzymajcie go!"
+ },
+ {
+  "plik": "p_poscig2",
+  "glos": "radio",
+  "tekst": "Jedzie jak wariat. Po chodnikach."
+ },
+ {
+  "plik": "p_poscig3",
+  "glos": "radio",
+  "tekst": "Zajeżdżam mu drogę."
+ },
+ {
+  "plik": "p_poscig4",
+  "glos": "radio",
+  "tekst": "Nie strzelać, kurwa, ludzie na ulicy!"
+ }
+]

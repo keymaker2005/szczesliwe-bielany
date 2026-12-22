@@ -1003,6 +1003,11 @@ class CityMapSystem {
       let oy = toY(o.z);
       const ex = w * 0.44, ey = h * 0.44;
       const out = Math.max(Math.abs(ox) / ex, Math.abs(oy) / ey);
+      if (o.draw) { // a blip that draws itself (Szczęśliwe Bielany 2.0: patrols with a sight cone, gunmen, the bag)
+        if (out > 1) { ox /= out; oy /= out; }
+        o.draw(ctx, ox, oy, o, scale, out > 1, w);
+        continue;
+      }
       if (out <= 1) drawOtherPlayer(ctx, ox, oy, o.color, 3.6);
       else {
         ox /= out;

@@ -354,6 +354,8 @@ class CameraSystem {
       this.currentLookAt.lerp(desiredLook, k);
     }
 
+    // 2.0: the chase cameras stay out of the houses (js/gang/solids.js sets this hook; 1.1 has none)
+    if (this.clip && (this.activePresetId === 'chase' || this.activePresetId === 'action')) this.clip(this.currentPos, entity, dt);
     this.camera.position.copy(this.currentPos);
     this.camera.lookAt(this.currentLookAt);
   }

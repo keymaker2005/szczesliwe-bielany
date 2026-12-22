@@ -1,3 +1,4 @@
+import { GANG } from './quality.js';
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CROSSWALK } from './road-network.js';
@@ -11,7 +12,7 @@ import { deckY } from './bridges.js';
 // lines, continental crosswalks across every intersection approach and green bike lanes along wide one-way avenues.
 
 const WHITE = new THREE.Color(0xe6e2d6);
-const YELLOW = new THREE.Color(0xe8ad22);
+const YELLOW = new THREE.Color(GANG ? 0xcfcbbd : 0xe8ad22); // the centre lines: white, as in Poland, in 2.0
 const GREEN = new THREE.Color(0x2a8a4e);
 const HEIGHT = 0.012; // above the asphalt
 

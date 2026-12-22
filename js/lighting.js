@@ -21,6 +21,7 @@ import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { SunLightNode } from 'three/addons/lights/SunLightNode.js';
 import { cityUniforms } from './tsl-materials.js';
+import { GANG, LOW, SAVER } from './quality.js';
 
 // js/lighting.js
 // Physically-Based Atmospheric Sky (Preetham SkyMesh + Beer-Powder Clouds),
@@ -38,6 +39,34 @@ function sunFrom(azimuthDeg, elevationDeg) {
 // of south, a clear sky and the warm light of a dry autumn day. The other presets keep their tuned light & sky, with
 // the sun where it stands on such a day (mid-afternoon south-west, the blue hour in the west-south-west).
 const TIME_PRESETS = {
+  // 2.0: a November noon under a lid of cloud. `lid`: how much of the sky the flat cloud colour takes
+  brud: {
+    id: 'brud',
+    name: 'Brudno · 13:13',
+    sunDir: sunFrom(205, 34),
+    sunColor: 0xe9e2cf,
+    sunIntensity: 3.5,
+    hemiSky: 0xb9c0c4,
+    hemiGround: 0x6d675c,
+    hemiIntensity: 1.35,
+    skyTop: 0x8b979f,
+    skyHorizon: 0xc9c9c0,
+    fogColor: 0xb9b8ae,
+    fogDensity: 0.00135,
+    interiorGlow: 0.3,
+    roadWetness: 0.36,
+    envIntensity: 0.62,
+    canyonBounce: 0.5,
+    turbidity: 14,
+    rayleigh: 0.9,
+    mieCoefficient: 0.012,
+    mieDirectionalG: 0.84,
+    cloudCoverage: 0.5,
+    cloudDensity: 0.4,
+    skyExposure: 0.15,
+    nightFactor: 0.88,
+    lid: 0xb4b5ab
+  },
   autumn: {
     id: 'autumn',
     name: 'Złota jesień · 12:40',
@@ -243,7 +272,7 @@ class LightingSystem {
     // 3072x3072 per cascade = 6144x3072 2-cascade shadow atlas (an 8192x4096 one cost ~20% fps and caused hitches),
     // 2048 where the device allows less. The near cascade spans ~0.35-80 m of the view at street level (see update)
     const maxTex = (renderer && renderer.backend && renderer.backend.device && renderer.backend.device.limits.maxTextureDimension2D) || 4096;
-    const tile = maxTex >= 6144 ? 3072 : 2048;
+    const tile = SAVER ? 768 : LOW ? 1024 : GANG ? 2048 : maxTex >= 6144 ? 3072 : 2048;
     this.sunLight.shadow.mapSize.set(tile, tile);
     this.sunLight.shadow.camera.near = 0.5;
     this.sunLight.shadow.camera.far = 300;
@@ -330,6 +359,7 @@ class LightingSystem {
     this.sky.sunPosition.value.copy(p.sunDir);
     this.uSkyExposure.value = p.skyExposure;
     this.uNightFactor.value = p.nightFactor;
+    this.uNightSkyColor.value.setHex(p.lid ?? 0x0b1528);
 
     cityUniforms.uSunColor.value.setHex(p.sunColor);
     cityUniforms.uSkyTopColor.value.setHex(p.skyTop);
@@ -351,6 +381,7 @@ class LightingSystem {
     // logarithmic split (the near cascade ends at ~far / 4). Keep far at 300 m at street level so the near cascade
     // stays sharp, and expand it with altitude (helicopter / observatory) so shadows reach all the way down to street level.
     const altitude = focusPos && Number.isFinite(focusPos.y) ? Math.max(0, focusPos.y) : 0;
+    if (GANG) { this.sunLight.shadow.camera.far = (LOW ? 130 : 210) * (this.shadowReach ?? 1); return; } // the haze hides the rest; shadowReach: js/governor.js
     this.sunLight.shadow.camera.far = Math.max(300, Math.min(720, 260 + altitude * 1.6));
   }
 }

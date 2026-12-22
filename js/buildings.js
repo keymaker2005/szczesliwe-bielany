@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu';
-import { attribute, uv, fract, floor, mod, mix, color, float, vec3, smoothstep, step, fwidth, max, min, abs, sin } from 'three/tsl';
+import { positionWorld, attribute, uv, fract, floor, mod, mix, color, float, vec2, vec3, smoothstep, step, fwidth, max, min, abs, sin } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { noise2D } from './tsl-materials.js';
+import { GANG } from './quality.js';
 import { groundY } from './terrain.js';
 import { GEO } from './bielany-geodata.js';
 
@@ -86,7 +88,14 @@ function createFacadeMaterial() {
     const outer = box(a0, a1, b0, b1);
     const pane = box(a0 + frame, a1 - frame, b0 + frame * 1.6, b1 - frame * 1.6);
     const shade = min(box(a0, a1, b1 - reveal, b1).add(box(a0, a0 + reveal * 0.5, b0, b1)), float(1)).mul(outer).mul(0.55);
-    const near = mix(mix(mix(wall, frameC, outer), glass, pane), mix(wall, frameC, outer).mul(0.45), shade);
+    // 2.0: behind every pane something of its own: nets, blinds half down, brown glass, a board
+    const behind = GANG ? (() => {
+      const h = fract(sin(bi.mul(41.7).add(si.mul(17.3)).add(bid.mul(311.9))).mul(24634.63));
+      const net = mix(glass, vec3(0.52, 0.5, 0.44), 0.55), blind = mix(glass, vec3(0.42, 0.36, 0.27), step(mix(0.45, 0.75, fract(h.mul(7.3))), cv));
+      return mix(mix(mix(glass, net, step(0.42, h)), blind, step(0.7, h)), vec3(0.23, 0.17, 0.12), step(0.955, h));
+    })() : glass;
+    const rim = GANG ? mix(frameC, vec3(0.36, 0.27, 0.19), step(0.6, fract(sin(bi.mul(12.1).add(si.mul(57.9)).add(bid.mul(97.3))).mul(4375.85)))) : frameC;
+    const near = mix(mix(mix(wall, rim, outer), behind, pane), mix(wall, rim, outer).mul(0.45), shade);
     return { col: mix(near, mix(wall, glass, float(share)), far), win: aa(pane, share) };
   };
   // pseudo-random 0..1 per staircase section of each building
@@ -143,13 +152,24 @@ function createFacadeMaterial() {
 
   const win = mix(mix(mix(mix(w0.win, wSlab.win, slabK), w2.win, k2), shop, k3), w5.win, k5).mul(mix(lit, float(1), k3));
   mat.colorNode = mix(mix(mix(mix(col0, col1, slabK), col2, k2), col3, k3), col5, k5);
+  if (GANG) { // water stains under the sills & the roof, a black skirt at the ground, plaster patched and fallen off
+    const h = positionWorld.x.add(positionWorld.z);
+    const streak = noise2D(vec2(h.mul(1.7), y.mul(0.09))).mul(noise2D(vec2(h.mul(5.3), y.mul(0.22))).mul(0.5).add(0.5));
+    const patch = smoothstep(0.55, 0.8, noise2D(vec2(h.mul(0.22), y.mul(0.3))));
+    const low = smoothstep(3.2, 0.2, y.add(noise2D(vec2(h.mul(0.9), y)).mul(1.6)));
+    const bare = smoothstep(0.73, 0.77, noise2D(vec2(h.mul(0.45), y.mul(0.5))).mul(0.7).add(noise2D(vec2(h.mul(2.2), y.mul(2.4))).mul(0.3))).mul(float(1).sub(win.min(1)));
+    const grime = float(1).sub(smoothstep(0.18, 0.7, streak).mul(0.5)).mul(float(1).sub(low.mul(0.5))).mul(float(1).sub(patch.mul(0.2)));
+    mat.colorNode = mix(mix(mat.colorNode, vec3(0.33, 0.31, 0.26), 0.25), vec3(0.36, 0.25, 0.2), bare.mul(0.8)).mul(grime);
+  }
   mat.roughnessNode = mix(float(0.9), float(0.16), win);
   mat.metalnessNode = mix(float(0.0), float(0.3), win);
   return mat;
 }
 
 function createRoofMaterial() {
-  return new THREE.MeshStandardNodeMaterial({ color: 0x8d8c88, roughness: 0.92, metalness: 0.0 });
+  const mat = new THREE.MeshStandardNodeMaterial({ color: 0x8d8c88, roughness: 0.92, metalness: 0.0 });
+  if (GANG) mat.colorNode = mix(vec3(0.13, 0.13, 0.13), vec3(0.3, 0.29, 0.27), noise2D(positionWorld.xz.mul(0.35)).mul(0.6).add(noise2D(positionWorld.xz.mul(2.1)).mul(0.4))); // tar felt
+  return mat;
 }
 
 const toPts = (flat) => {

@@ -1,3 +1,4 @@
+import { GANG } from './quality.js';
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ISLAND_BOUNDS, BLOCKS, SIDEWALKS } from './city-config.js';
@@ -54,10 +55,11 @@ function withLeaves(mat, density, amount, fade = 0) {
   const b = ISLAND_BOUNDS;
   const wp = positionWorld.xz;
   const st = vec2(wp.x.sub(b.minX).div(b.maxX - b.minX), wp.y.sub(b.minZ).div(b.maxZ - b.minZ));
-  const d = texture(density, st).r.mul(amount);
-  const cell = floor(wp.mul(7)); // ~14 cm leaves
+  let d = texture(density, st).r.mul(amount);
+  const cell = floor(wp.mul(GANG ? 11 : 7)); // ~14 cm leaves (9 cm, and fewer, in 2.0)
   const r1 = fract(sin(dot(cell, vec2(12.9898, 78.233))).mul(43758.5453));
   const r2 = fract(sin(dot(cell, vec2(39.3468, 11.135))).mul(24634.6345));
+  if (GANG) d = d.mul(0.55);
   const speck = smoothstep(float(1).sub(d), float(1).sub(d).add(0.08), r1);
   const leaf = mix(mix(vec3(color(0xc9a23a)), vec3(color(0xb8692a)), smoothstep(0.3, 0.6, r2)), vec3(color(0x7a4a26)), smoothstep(0.72, 0.95, r2));
   const far = smoothstep(0.08, 0.3, length(fwidth(wp)));

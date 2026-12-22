@@ -5,6 +5,8 @@
 // texture, and an undergrowth of shrubs (hazel, young maples, elder: autumn green, yellow and rust) grows between the
 // paths, drawn only round the camera.
 
+import { GANG } from './quality.js';
+import { noise2D } from './tsl-materials.js';
 import * as THREE from 'three/webgpu';
 import { texture, positionWorld, vec2, vec3, float, color, mix, smoothstep, fract, sin, dot, floor, min } from 'three/tsl';
 import { GEO } from './bielany-geodata.js';
@@ -99,10 +101,10 @@ function withForestFloor(mat) {
   const wood = maskAt().r;
   const wp = positionWorld.xz;
   const cell = floor(wp.mul(0.9));
-  const r = fract(sin(dot(cell, vec2(17.13, 61.7))).mul(43758.5453));
+  const r = GANG ? noise2D(wp.mul(1.1)) : fract(sin(dot(cell, vec2(17.13, 61.7))).mul(43758.5453));
   const litter = mix(vec3(color(0x4a3a26)), vec3(color(0x6a5232)), r); // brown leaf litter, darker & lighter patches
   const moss = vec3(color(0x3c4a24));
-  const floorC = mix(litter, moss, smoothstep(0.82, 0.97, fract(sin(dot(floor(wp.mul(0.25)), vec2(5.1, 9.7))).mul(9134.3))));
+  const floorC = mix(litter, moss, GANG ? smoothstep(0.62, 0.8, noise2D(wp.mul(0.2))).mul(0.6) : smoothstep(0.82, 0.97, fract(sin(dot(floor(wp.mul(0.25)), vec2(5.1, 9.7))).mul(9134.3))));
   mat.colorNode = mix(mat.colorNode, floorC, smoothstep(0.15, 0.75, wood).mul(0.92));
   return mat;
 }
@@ -175,7 +177,7 @@ function buildForest(scene) {
   const b = ISLAND_BOUNDS, curb = ISLAND_BOUNDS.sidewalkHeight;
   const toPath = pathGrid();
   const tiles = new Map(); // key -> { cx, cz, list: [x, y, z, yaw, scale, tint] }
-  const tints = [0x4f6b2a, 0x6b7a2c, 0x8f8a2e, 0xa5772a, 0x8a4a22, 0x5d7232];
+  const tints = GANG ? [0x3a3a24, 0x47402a, 0x4d4228, 0x4a3524, 0x3f2f22, 0x36392a] : [0x4f6b2a, 0x6b7a2c, 0x8f8a2e, 0xa5772a, 0x8a4a22, 0x5d7232];
   let count = 0;
   for (const w of woods) {
     const [x0, z0, x1, z1] = w.box;

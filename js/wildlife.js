@@ -475,6 +475,8 @@ function buildWildlife(scene) {
   const body = new THREE.Matrix4(), part = new THREE.Matrix4(), swing = new THREE.Matrix4(), tmp = new THREE.Matrix4();
   const q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), one = new THREE.Vector3();
   let wasDrawing = false;
+  let frames = 0;
+  let hidden = false; // the pools are hidden while no animal is near (they are visible at first, for the shader compile)
 
   function draw(a) {
     const rig = a.kind === 'piglet' ? rigs.piglet : a.kind === 'squirrel' ? rigs.squirrel
@@ -523,12 +525,17 @@ function buildWildlife(scene) {
     update(dt, camera, player) {
       const c = camera.position;
       life.update(dt, c, player);
-      if (!life.animals.length && !wasDrawing) return; // far from the woods: nothing to do
+      if (!life.animals.length && !wasDrawing) { // far from the woods: nothing to do
+        if (!hidden && frames++) { hidden = true; for (const pool of Object.values(pools)) pool.mesh.visible = false; } // and nothing to draw (not in the first, warm-up frame)
+        return;
+      }
+      hidden = false;
       for (const pool of Object.values(pools)) pool.n = 0;
       for (const a of life.animals) if (Math.hypot(a.x - c.x, a.z - c.z) < ACTIVE) draw(a);
       wasDrawing = life.animals.length > 0;
       for (const pool of Object.values(pools)) {
         pool.mesh.count = pool.n;
+        pool.mesh.visible = pool.n > 0;
         pool.mesh.instanceMatrix.needsUpdate = true;
         pool.mesh.instanceColor.needsUpdate = true;
       }

@@ -1,5 +1,43 @@
 # Stan projektu (przekazanie sesji, 2026-10-26 po publikacji 1.0.1)
 
+## 2.0: gangsterska wersja, próba jednego zlecenia (gałąź claude/bielany-2 z faza-5, od 2026-12-22)
+- Decyzje autora z 2026-12-22: wygląd „brudno” (wariant B), strzelanie od razu, adres dopiero po próbach; do tego
+  „zoptymalizuj grę” i „ulepsz jej grafikę, żeby była bardziej szczegółowa”. Koncepcja: https://claude.ai/artifact/4jC2eBFypxT6Jt5R51wAze
+- Próba: https://claude.ai/artifact/LYMRD4iJsxUEBsFmtjAzZe (prywatny artefakt). Po niej autor decyduje: rozwijamy albo kosz.
+- 2.0 jest domyślna na tej gałęzi; wersja 1.1 pod ?v1, bez zmian w działaniu. ?jakosc=niska / wysoka zamiast wyboru
+  po urządzeniu (js/quality.js; telefony dostają niską).
+- Po pierwszym graniu autora (22.12: „Popraw detekcję kolizji. Za mało znaczników sytuacji. Trzeba dodać głosy, bo nie ma
+  czasu czytać. Framerate zbyt często dropuje. Otoczenie jest puste.”) druga wersja próby, wszystko niżej już z nią.
+- Kod: js/gang/ — index.js zlecenie, rules.js zasady i liczby, drive.js jazda, solids.js w co się uderza (pnie, słupy, auta,
+  rzeczy łamliwe, kamera), patrol.js pościg, people.js ludzie i broń, sight.js linia wzroku i kuli, voices.js głosy,
+  pilot.js zakręty na trasie (jedno źródło dla głosu i strzałki), markers.js znaczniki, hud.js paski, dressing.js i places.js
+  rzeczy dzielnicy, life.js ludzie i zwierzęta na chodnikach, car-model.js, fx.js, sounds.js; css/gang.css.
+  Testy: gang, voices, solids, markers, governor, life. controllers.js: tylko dwa dodatkowe eksporty.
+- Głosy: glosy/*.mp4 (66 kwestii, lista.json; ElevenLabs v4 przez Higgsfield), test pilnuje zgodności nagrania z tekstem.
+  Zmiana tekstu kwestii = nowe nagranie. Oryginały i obróbka: ~/skan-dane/bielany-2-glosy na MacBooku.
+- Nowa rzecz na ulicy: model w places.js + SEEN + solid() z bryłą taką, jak to, co widać; łamliwa dostaje soft i prop.
+  Zasady taniego rysowania: komentarz na początku js/scene-culling.js.
+- Wygląd: preset „brud” w lighting.js i post-processing.js, GANG w materiałach (tsl-materials.js, buildings.js, trees.js...).
+- Szybkość: ziemia pocięta na kwadraty, małe siatki spawane, sceneria w regionach 600 m, cienie drobiazgów tylko blisko,
+  js/governor.js obniża jakość obrazu, gdy klatki się spóźniają (?gov=off wyłącza, ?gov=N trzyma stopień).
+  Jazda botem 75 s, 1280×800, MacBook M4, 22.12: klatek ponad 25 ms było 866 z 3413 (w tłoku na Macu), jest 13 z ok. 4470
+  (2 biegi w ciszy, przed ostatnią zmianą krzaków i kolizji). Końcowa wersja niezmierzona w ciszy.
+- Trzecia wersja po graniu autora na iPhonie (22.12, obraz działa, 60 kl./s): gałka (W) trzyma prędkość ruchu 52 km/h, gaz to
+  osobny przycisk (Shift), pieszo ten sam przycisk to bieg; do wzięcia jest każde auto: z ruchu, zaparkowane (Gang.hotwire) i
+  własne porzucone (Gang.goBack); strzałki na jezdni usunięte; ekran na jednej siatce (hud.js): pasek zadania z zegarem, stan,
+  mapa, cztery przyciski w stałych rogach. Klatki pokazuje ekran końcowy albo ?fps.
+- iPhone, czarny ekran (22.12, zrzuty autora): Safari traciło kartę przy pierwszej zmianie rozmiaru obrazu, bo
+  storeMultisampledColorBuffer = false (bufory ulotne) psuje się w WebKit 27.2; w main.js wyłączone dla WebKit. Ten sam
+  zapis jest w 1.1 na bielany.zbigniew.ai (tam pada przy obrocie telefonu lub zmianie rozmiaru okna; nie poprawione).
+- js/world-cut.js: 2.0 buduje tylko okolicę trasy (telefon 800 m, komputer 1400 m zapasu); musi być pierwszym importem
+  main.js. Pamięć strony w Safari: szczyt 3,1 GB -> ok. 0,8-0,9 GB. js/rescue.js: utrata obrazu = komunikat i lżejsza wersja (#lekko).
+- Testować w silniku Safari, nie tylko w Chromium: okno WKWebView w ~/skan-dane/bielany-2-robocze/wk (wk.swift, petla.sh,
+  bieg.sh). Symulator iPhone'a nie ma WebGPU.
+- three.js: npm 0.187.0 zamiast przypiętego commita (ta sama gałąź kodu, pierwsze wydanie po nim).
+- Nie sprawdzone: prawdziwy telefon, brzmienie głosów (nikt nie słuchał), Windows, Safari, gra człowieka w tej wersji.
+- Dziennik gry zapisuje się tylko w przeglądarce (localStorage „bielany2-log”); licznik na serwerze po decyzji o adresie.
+- W grze nie ma burmistrza, czatu ani gry z innymi. Ludzie i gangi zmyśleni, „GTA” i „Driver” nie padają.
+
 ## Faza 5 (gałąź faza-5 z main, plan docs/plan-fazy-5.md)
 - Krok 5.0: plan napisany 2026-10-26, czeka na akceptację i 7 decyzji. Ceny Cloudflare Durable Objects sprawdzone
   (strona z 18.10.2026). Porządki z backlogu (NYC, błąd GPU) zrobione i opublikowane jako 1.0.1.

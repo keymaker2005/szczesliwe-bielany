@@ -1,3 +1,4 @@
+import { GANG, LOW } from './quality.js';
 import * as THREE from 'three/webgpu';
 import { buildRoadNetwork } from './road-network.js';
 import { createPedestrianRoutes } from './pedestrian-routes.js';
@@ -33,9 +34,9 @@ import { deckY, deckPose, surfaceY } from './bridges.js';
 // - Fixed-size local populations replenish distant roads and sidewalks in every direction, protecting the near view.
 // - The player's vehicle or character pushes and is pushed by the traffic (SAT contact, impulses, sparks).
 
-const NUM_CARS = 120; // fewer since step 2.6 (the streets felt crowded)
+const NUM_CARS = LOW ? 56 : GANG ? 96 : 120; // fewer since step 2.6 (the streets felt crowded)
 const NUM_BUSES = 8;
-const NUM_PEDS = 190;
+const NUM_PEDS = LOW ? 70 : GANG ? 150 : 190;
 
 // Intelligent Driver Model: max acceleration, comfortable braking, time headway, standstill gap; and the sideways
 // acceleration drivers accept in bends, which sets how fast they take each turn or lane shift
@@ -46,11 +47,12 @@ const PULL_OVER = 2.3; // metres a car moves right, to the curb, for an ambulanc
 
 // Retire distant actors even when looking their way: keeping them indefinitely starves upcoming streets.
 // Replacements may enter the far view, but nearby visible roads and sidewalks are protected from pop-in.
-const VEHICLE_RADIUS = 380;
-const PED_RADIUS = 320;
-const NEAR_RADIUS = 350;
-const VEHICLE_SPAWN_DISTANCE = 250;
-const PED_SPAWN_DISTANCE = 150;
+// 2.0: the same crowd drawn in nearer the player; the haze has the rest
+const VEHICLE_RADIUS = LOW ? 260 : GANG ? 310 : 380;
+const PED_RADIUS = LOW ? (GANG ? 150 : 200) : GANG ? 200 : 320;
+const NEAR_RADIUS = LOW ? 240 : GANG ? 290 : 350;
+const VEHICLE_SPAWN_DISTANCE = LOW ? 150 : GANG ? 210 : 250;
+const PED_SPAWN_DISTANCE = LOW ? 110 : GANG ? 125 : 150;
 
 function createBusDestinationTexture() {
   const c = document.createElement('canvas');
@@ -1191,7 +1193,7 @@ function createTrafficSystem(scene, sidewalks, obstacles) {
     const along = dx * v.tx + dz * v.tz;
     if (v.conn) v.cs = clamp(v.cs + along, -v.half, v.conn.len - 0.01);
     else v.s = clamp(v.s + along, 0, v.edge.len - v.half);
-    v.dl = clamp(v.dl + dz * v.tx - dx * v.tz, -2.5, 2.5);
+    v.dl = clamp(v.dl + dz * v.tx - dx * v.tz, -KNOCK_REACH, KNOCK_REACH);
     locate(v);
   }
 
@@ -1220,11 +1222,13 @@ function createTrafficSystem(scene, sidewalks, obstacles) {
     v.yawOffset = clamp(v.yawOffset * Math.exp(-4.5 * dt), -0.85, 0.85);
   }
 
+  // 2.0: a car that is hit slides further and further aside before the lane takes it back (1.1: 2.5 m, died down fast)
+  const KNOCK_REACH = GANG ? 4.2 : 2.5, KNOCK_DAMP = GANG ? 3.4 : 5.5;
   // Knock velocity from collisions carries v along and across its path, and dies down
   function knock(v, dt) {
     if (v.vx === 0 && v.vz === 0) return;
     shove(v, v.vx * dt, v.vz * dt);
-    const damp = Math.exp(-5.5 * dt);
+    const damp = Math.exp(-KNOCK_DAMP * dt);
     v.vx *= damp;
     v.vz *= damp;
     if (v.vx * v.vx + v.vz * v.vz < 1e-4) v.vx = v.vz = 0;
@@ -2120,9 +2124,9 @@ function createTrafficSystem(scene, sidewalks, obstacles) {
       player.vx = Math.sin(heading) * speed + (playerEntity.vx || 0);
       player.vz = Math.cos(heading) * speed + (playerEntity.vz || 0);
     }
-    player.halfW = activeMode === 'cyclist' ? 0.35 : activeMode === 'person' ? 0.32 : 0.86;
-    player.halfL = activeMode === 'cyclist' ? 0.85 : activeMode === 'person' ? 0.32 : 2.18;
-    player.push = activeMode === 'cyclist' ? 0.82 : activeMode === 'person' ? 0.88 : 0.50;
+    player.halfW = activeMode === 'cyclist' ? 0.35 : activeMode === 'person' ? 0.32 : playerEntity?.hull?.hx ?? 0.86; // 2.0: a taken SUV is wider
+    player.halfL = activeMode === 'cyclist' ? 0.85 : activeMode === 'person' ? 0.32 : playerEntity?.hull?.hz ?? 2.18;
+    player.push = activeMode === 'cyclist' ? 0.82 : activeMode === 'person' ? 0.88 : GANG ? 0.2 : 0.50; // in 2.0 the player's car shoves the others aside
 
     // 1. Cars & buses
     // Limit attempted placements, not just successes, and rotate through the pool so an awkward location
@@ -2213,9 +2217,9 @@ function createTrafficSystem(scene, sidewalks, obstacles) {
       const p = peds[pedCursor];
       pedCursor = (pedCursor + 1) % NUM_PEDS;
       const d = p.placed ? Math.hypot(p.x - focusX, p.z - focusZ) : Infinity;
-      if (d <= (jump ? NEAR_RADIUS : PED_RADIUS)) continue;
+      if (d <= (jump && !GANG ? NEAR_RADIUS : PED_RADIUS)) continue;
       pedBudget--;
-      spawnPed(p, jump ? 0 : 60, jump ? NEAR_RADIUS : 280, !jump);
+      spawnPed(p, jump ? 0 : 60, GANG ? PED_RADIUS : jump ? NEAR_RADIUS : 280, !jump);
     }
     meet(dt);
     gatherCurbs();

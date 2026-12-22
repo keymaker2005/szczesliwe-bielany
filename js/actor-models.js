@@ -1,3 +1,4 @@
+import { GANG } from './quality.js';
 import * as THREE from 'three/webgpu';
 import { cityUniforms } from './tsl-materials.js';
 import {
@@ -977,13 +978,13 @@ function carPlateTexture() {
   canvas.width = 128;
   canvas.height = 256;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#f2b718';
+  ctx.fillStyle = GANG ? '#d9d7cc' : '#f2b718';
   ctx.fillRect(0, 0, 128, 256);
   ctx.fillStyle = '#17212c';
   ctx.font = 'bold 25px monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ['4KM 728', '7TR 319', '2BJ 506', '6XL 842'].forEach((label, row) => ctx.fillText(label, 64, row * 64 + 33));
+  (GANG ? ['WX 7281', 'WB 319K', 'WXA 506', 'WF 8420'] : ['4KM 728', '7TR 319', '2BJ 506', '6XL 842']).forEach((label, row) => ctx.fillText(label, 64, row * 64 + 33));
   _carPlateTexture = new THREE.CanvasTexture(canvas);
   _carPlateTexture.colorSpace = THREE.SRGBColorSpace;
   return _carPlateTexture;
@@ -1230,7 +1231,7 @@ function createLoftedCarMaterial(spec, fixedColorHex = null) {
   body = mix(body, body.mul(pocketShade), platePocket);
   body = mix(body, color(0x303438), trunkHandle);
   body = mix(body, color(0x24292d), plateRecess);
-  body = mix(body, color(0xf2b718), plates);
+  body = mix(body, color(GANG ? 0xd9d7cc : 0xf2b718), plates);
   const plateVariant = floor(fract(paint.r.mul(7).add(paint.g.mul(13)).add(paint.b.mul(17))).mul(4));
   const plateUV = vec2(p.x.div(-0.31).add(0.5), p.y.sub(plateR).div(0.12).add(0.5));
   const plateColor = texture(carPlateTexture(), vec2(plateUV.x, plateUV.y.add(plateVariant).div(4))).rgb;
@@ -1590,7 +1591,7 @@ function createLoftedBusMaterial() {
   body = mix(body, color(0x9a0d14), tailLamp);
   body = mix(body, color(0xc8641a), turnRear);
   body = mix(body, color(0xe8eef2), reverse);
-  body = mix(body, color(0xf2b718), plate);
+  body = mix(body, color(GANG ? 0xd9d7cc : 0xf2b718), plate);
   const glassTint = mix(color(0x0e1a26), color(0x1b3046), clamp(p.y.sub(1.3).mul(0.8), 0.0, 1.0));
   body = mix(body, glassTint, glass);
 

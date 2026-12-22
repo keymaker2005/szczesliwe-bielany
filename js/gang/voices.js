@@ -1,0 +1,178 @@
+// js/gang/voices.js
+// Who says what, aloud: at speed nobody reads. Every line is a recording (glosy/<key>.mp4, made from exactly this text:
+// tests/voices.test.mjs compares it with glosy/lista.json) and a subtitle; without the recording, with the sound off or
+// before it has loaded, the subtitle stands alone.
+// One voice at a time in the ear (Rysiek on the phone, the police radio, the man himself), the more important cutting
+// off the less; the voices of the street are separate and fade with distance.
+
+const SPEAKERS = {
+  rysiek: { name: 'Rysiek', line: 'phone' }, bohater: { name: '', line: 'self' }, radio: { name: 'Radio', line: 'radio' },
+  odbiorca: { name: 'Odbiorca', line: 'street' }, bandyta1: { name: '', line: 'street' }, bandyta2: { name: '', line: 'street' },
+  kierowca: { name: '', line: 'street' }, kierowczyni: { name: '', line: 'street' }, przechodzien: { name: '', line: 'street' }, przechodnia: { name: '', line: 'street' },
+};
+// key: [speaker, text, weight (3 cuts in, 2 waits its turn, 1 only into silence), s before it may be said again]
+const LINES = {
+  r_karta1: ['rysiek', 'Masz auto, prawo jazdy i dług. Auto nie jest twoje.', 3],
+  r_karta2: ['rysiek', 'Jest robota: paczka ze Starych Bielan na Młociny. Trzy minuty.', 3],
+  r_karta3: ['rysiek', 'Nie pytasz, co w środku. Nie spóźniasz się. Nie przywozisz pał.', 3],
+  r_auto: ['rysiek', 'Auto stoi pod blokiem, kluczyki w środku. Nie twoje, więc nie płacz po nim.', 3],
+  r_start: ['rysiek', 'Trzy minuty. Potem dzwonię do twojej matki.', 3],
+  r_lewo: ['rysiek', 'Zaraz w lewo.', 2, 3], r_lewo_teraz: ['rysiek', 'Teraz! W lewo!', 3, 3],
+  r_prawo: ['rysiek', 'Zaraz w prawo.', 2, 3], r_prawo_teraz: ['rysiek', 'Teraz! W prawo!', 3, 3],
+  r_prosto: ['rysiek', 'Prosto i nie kombinuj.', 1, 25], r_zawroc: ['rysiek', 'Nie w tę stronę. Zawracaj.', 2, 12],
+  r_polowa: ['rysiek', 'Połowa drogi. Nie zwalniaj.', 1], r_minuta: ['rysiek', 'Minuta. Ciśnij.', 2],
+  r_pol_minuty: ['rysiek', 'Pół minuty. Szukam numeru do twojej matki.', 2], r_dziesiec: ['rysiek', 'Dziesięć sekund.', 2],
+  r_po_czasie: ['rysiek', 'Po czasie. Stówa za każdą minutę.', 3],
+  r_ogon: ['rysiek', 'Masz ogon. Nie przywoź mi go.', 3], r_bez_pal: ['rysiek', 'Mówiłem: bez pał. Zgub ich i wróć.', 3],
+  r_czysto: ['rysiek', 'Czysto. Wracaj z paczką.', 3], r_blisko: ['rysiek', 'Nocznickiego, za pętlą. Nie trąb.', 2],
+  r_urwalo: ['rysiek', 'Słyszę, że coś się urwało. Potrącę.', 1], r_zlom: ['rysiek', 'Ten złom zaraz stanie. Bierz inny.', 2, 30],
+  r_strzelaj: ['rysiek', 'Strzelaj, nie gadaj.', 1], r_kasa: ['rysiek', 'Bierz kasę i znikaj.', 2],
+  r_wygrana: ['rysiek', 'Dojechało. Dziś jesz.', 3], r_wygrana_zlom: ['rysiek', 'Dojechało. Auto na złom, ty jeszcze nie.', 3],
+  r_wygrana_pozno: ['rysiek', 'Dojechało, ale po czasie. Policzyłem to sobie.', 3],
+  r_koniec_czas: ['rysiek', 'Za późno. Oddałem robotę komuś, kto ma zegarek.', 3], r_koniec_pudlo: ['rysiek', 'Halo? Nie znam takiego nazwiska.', 3],
+  r_koniec_trup: ['rysiek', 'Halo? Halo? No trudno.', 3],
+  b_czterech: ['bohater', 'Czterech. Na jedną paczkę.', 3], b_blacha: ['bohater', 'Blacha poszła. Dalej z buta.', 3], b_jeden_mniej: ['bohater', 'Jeden mniej.', 1, 6],
+  b_lezal: ['bohater', 'Ktoś leżał. Nie patrzę.', 1, 8], b_zielone: ['bohater', 'Miał zielone. Było.', 1, 8], b_wycieraczki: ['bohater', 'Wycieraczki to rozmażą.', 1, 8],
+  b_wysiadka: ['bohater', 'Wysiadka!', 2, 2], b_autobus: ['bohater', 'Autobusem pan wróci.', 1, 20], b_ubezpieczone: ['bohater', 'Ubezpieczone? To o co chodzi.', 1, 20],
+  b_przeladowanie: ['bohater', 'Przeładowuję!', 1, 7], b_dostalem: ['bohater', 'Kurwa, dostałem!', 2, 9], b_cisza: ['bohater', 'Cisza. Kasa leży.', 2],
+  p_widze1: ['radio', 'Widzę go. Jedzie na Młociny.', 2, 25], p_widze2: ['radio', 'Mam go przed sobą.', 2, 12],
+  p_zgubil1: ['radio', 'Zgubiłem go. Sprawdzam podwórka.', 2, 14], p_zgubil2: ['radio', 'Nie ma go. Krążymy.', 2, 14],
+  p_odpuszcza: ['radio', 'Odpuszczamy. Wracamy na patrol.', 3], p_wsparcie: ['radio', 'Potrzebuję drugiego wozu!', 2, 30], p_rozbity: ['radio', 'Rozbiłem się. Nie jadę dalej.', 2, 8],
+  p_stoj1: ['radio', 'Zatrzymaj pojazd!', 1, 45], p_stoj2: ['radio', 'Na pobocze! Natychmiast!', 1, 45],
+  p_poscig1: ['radio', 'Skręca! Trzymajcie go!', 1, 45], p_poscig2: ['radio', 'Jedzie jak wariat. Po chodnikach.', 1, 60], p_poscig3: ['radio', 'Zajeżdżam mu drogę.', 1, 45], p_poscig4: ['radio', 'Nie strzelać, kurwa, ludzie na ulicy!', 1, 60], p_areszt: ['radio', 'Ręce na kierownicę! Nie ruszaj się!', 3],
+  o_kasy_nie_ma: ['odbiorca', 'Paczka jest, kasy nie ma. Możesz iść. Albo i nie.', 3],
+  g_bierz: ['bandyta1', 'Bierz go!', 2], g_dostalem: ['bandyta1', 'Dostałem!', 2, 4], g_z_boku: ['bandyta2', 'Z boku go, z boku!', 1, 6], g_gdzie: ['bandyta2', 'Gdzie on jest?!', 1, 9],
+  k_auto1: ['kierowca', 'Co pan robi?! To moje auto!', 2], k_auto2: ['kierowczyni', 'Zostaw to! Ludzie, policja!', 2],
+  f_debil: ['przechodzien', 'Patrz, jak jedziesz, debilu!', 1, 7], f_wariat: ['przechodnia', 'Wariat! Zabije kogoś!', 1, 7], f_uciekaj: ['przechodzien', 'Uciekaj! On strzela!', 1, 12],
+};
+
+const URL_OF = (key) => new URL(`../../glosy/${key}.mp4`, import.meta.url);
+
+class Voices {
+  // audio: the city's mixer (js/audio-system.js); hud: say(who, text, s)
+  constructor(audio, hud) {
+    Object.assign(this, { audio, hud });
+    this.buffers = new Map(); // key -> AudioBuffer | null (none)
+    this.bytes = new Map(); // key -> what has come from the server and is not decoded yet
+    this.last = new Map(); // key -> when it was last said
+    this.now = 0;
+    this.ear = null; // { key, weight, until, node }
+    this.waiting = null;
+    this.street = null;
+  }
+
+  get ctx() { return this.audio.enabled && this.audio.context?.state === 'running' ? this.audio.context : null; }
+
+  // Fetch everything in the background, the first scenes first; about a megabyte. The bytes wait for the mixer: with the
+  // sound off at the start (or before the first tap) there is nothing to decode them with yet, so decode() is asked again
+  fetchAll() {
+    if (this.first) return;
+    const get = async (key) => {
+      try { const r = await fetch(URL_OF(key)); if (r.ok) this.bytes.set(key, await r.arrayBuffer()); } catch { /* the subtitle stands alone */ }
+      await this.decode(key);
+    };
+    const keys = Object.keys(LINES), lane = async () => { for (let key; (key = keys.shift());) await get(key); };
+    this.first = Promise.all(keys.splice(0, 5).map(get)); // the cards and the first call
+    this.first.then(() => Promise.all([lane(), lane(), lane()]));
+  }
+
+  async decode(key) {
+    const c = this.audio.context, data = this.bytes.get(key);
+    if (!c || !data) return;
+    this.bytes.delete(key);
+    try { this.buffers.set(key, await new Promise((ok, no) => c.decodeAudioData(data, ok, no))); } catch { this.buffers.set(key, null); }
+  }
+
+  // The first scenes are heard, not read: resolves when their recordings can be played
+  async load() {
+    this.fetchAll();
+    this.decoded = this.audio.context;
+    const waiting = [...this.bytes.keys()].map((k) => this.decode(k));
+    await this.first;
+    await Promise.all(waiting);
+  }
+
+  // The way a voice reaches the ear: a phone and a radio are narrow, the radio crackles; the street is as far as it is
+  chain(c, line, gain) {
+    const g = c.createGain();
+    g.gain.value = gain;
+    const out = this.audio.compressor;
+    if (line === 'phone' || line === 'radio') {
+      const hp = c.createBiquadFilter(), lp = c.createBiquadFilter();
+      hp.type = 'highpass'; hp.frequency.value = line === 'radio' ? 520 : 260;
+      lp.type = 'lowpass'; lp.frequency.value = line === 'radio' ? 2500 : 3900;
+      if (line === 'radio') {
+        const crush = c.createWaveShaper(), curve = new Float32Array(257);
+        for (let i = 0; i < 257; i++) { const x = i / 128 - 1; curve[i] = Math.tanh(x * 3.2) * 0.62; }
+        crush.curve = curve;
+        hp.connect(lp).connect(crush).connect(g).connect(out);
+      } else hp.connect(lp).connect(g).connect(out);
+      return hp;
+    }
+    g.connect(out);
+    return g;
+  }
+
+  play(key, line, gain) {
+    const c = this.ctx, b = this.buffers.get(key);
+    if (!c || !b) return null;
+    const s = c.createBufferSource();
+    s.buffer = b;
+    s.connect(this.chain(c, line, gain));
+    s.start();
+    return { stop() { try { s.stop(); } catch { /* already over */ } }, length: b.duration };
+  }
+
+  /**
+   * Say a line. distance: m to whoever says it (voices of the street). now: this moment or never, it does not wait. Returns whether it was said or will be.
+   * Something heavier is being said: it waits (weight 2 and up, for 2.5 s or until that is over) or is dropped.
+   */
+  say(key, { distance = 0, silent = false, now = false } = {}) {
+    const L = LINES[key];
+    if (!L) return false;
+    const [who, text, weight, again = 0] = L, sp = SPEAKERS[who];
+    if (this.now - (this.last.get(key) ?? -1e9) < again) return false;
+    if (sp.line === 'street') {
+      if (distance > 45 || (this.street && this.street.until > this.now && this.street.weight >= weight)) return false;
+      this.street?.node?.stop();
+      const node = this.play(key, 'street', 1.25 / (1 + distance * 0.09));
+      this.street = { weight, node, until: this.now + (node?.length ?? 1.2) };
+      this.last.set(key, this.now);
+      if (weight >= 3 && !silent) this.hud.now(sp.name, text, Math.max(1.4, (node?.length ?? text.length * 0.06) + 0.3));
+      return true;
+    }
+    if (this.ear && this.ear.until > this.now && this.ear.weight >= weight && !(weight === 3 && this.now - this.ear.since > 0.7)) {
+      if (weight < 2 || now || (this.waiting && this.waiting.weight > weight && this.waiting.until > this.now)) return false;
+      this.waiting = { key, silent, weight, until: Math.max(this.now + 2.5, this.ear.until + 0.4) };
+      return true;
+    }
+    this.ear?.node?.stop();
+    const node = this.play(key, sp.line, sp.line === 'self' ? 1.0 : 1.15);
+    const length = node?.length ?? Math.max(1.1, text.length * 0.06);
+    this.ear = { key, weight, node, since: this.now, until: this.now + length + 0.12 };
+    this.last.set(key, this.now);
+    if (this.waiting?.key === key) this.waiting = null;
+    if (!silent) this.hud.now(sp.name, text, length + 0.35);
+    return true;
+  }
+
+  any(keys, o) { const k = keys[Math.floor(Math.random() * keys.length)]; return this.say(k, o) || keys.some((q) => q !== k && this.say(q, o)); }
+  length(key) { return this.buffers.get(key)?.duration ?? LINES[key][1].length * 0.065; }
+
+  hush() { this.ear?.node?.stop(); this.street?.node?.stop(); this.ear = this.street = this.waiting = null; }
+  reset() { this.hush(); this.last.clear(); }
+
+  update(dt) {
+    this.now += dt;
+    if (this.bytes.size && this.audio.context && this.decoded !== this.audio.context) this.load(); // the sound came on later
+    const w = this.waiting;
+    if (w && (!this.ear || this.ear.until <= this.now)) { this.waiting = null; if (w.until > this.now) this.say(w.key, w); }
+    // the city steps back while somebody talks
+    const c = this.ctx;
+    if (!c || !this.audio.mix) return;
+    const talking = (this.ear?.node && this.ear.until > this.now) || (this.street?.node && this.street.weight >= 3 && this.street.until > this.now);
+    if (talking !== this.ducked) { this.ducked = talking; this.audio.mix.gain.setTargetAtTime(talking ? 0.5 : 1, c.currentTime, talking ? 0.06 : 0.35); }
+  }
+}
+
+export { LINES, SPEAKERS, Voices };

@@ -1,5 +1,6 @@
+import './world-cut.js'; // first: it cuts the city data before anything reads it
 import * as THREE from 'three/webgpu';
-import { pass, mrt, output, normalView, positionView, metalness, roughness, vec2, smoothstep } from 'three/tsl';
+import { pass, mrt, output, normalView, positionView, metalness, roughness, vec2, vec4, smoothstep } from 'three/tsl';
 import { ssr } from 'three/addons/tsl/display/SSRNode.js';
 import { createPostProcessing } from './post-processing.js';
 import { ClusteredLighting } from 'three/addons/lighting/ClusteredLighting.js';
@@ -17,7 +18,7 @@ import { GamepadControls } from './gamepad-controls.js';
 import { CameraSystem, CAMERA_PRESETS } from './cameras.js';
 import { LightingSystem } from './lighting.js';
 import { CityMapSystem } from './city-map.js';
-import { setupSceneCulling, updateSceneCulling } from './scene-culling.js';
+import { setupSceneCulling, updateSceneCulling, setCullScale, NEAR_SHADOW_LAYER } from './scene-culling.js';
 import { CityAudioSystem } from './audio-system.js';
 import { GEO } from './bielany-geodata.js';
 import { loadTerrain, groundY } from './terrain.js';
@@ -53,8 +54,17 @@ import { GestureWheel } from './gestures.js';
 import { SharedTaxi } from './shared-taxi.js';
 import { SharedCalls } from './shared-calls.js';
 
+import { GANG, LOW, SAVER, pixelRatio, quality } from './quality.js';
+import { watchPicture, rescue, freeCanvases } from './rescue.js';
+import { Governor } from './governor.js';
+import { chunkStatic, freeze, mergeStatic } from './static-chunks.js';
+import { buildDressing } from './gang/dressing.js';
+import { buildPlaces } from './gang/places.js';
+import { Life } from './gang/life.js';
+import { Gang } from './gang/index.js';
+
 // js/main.js
-// Main entry point for Szczęśliwe Bielany (Warsaw, along the M1 metro line) in Three.js WebGPURenderer & TSL (three.js dev @ fae8734, pinned in index.html)
+// Main entry point for Szczęśliwe Bielany (Warsaw, along the M1 metro line) in Three.js WebGPURenderer & TSL (three.js r187, pinned in index.html)
 
 async function initApp() {
   const container = document.getElementById('canvas-container');
@@ -73,13 +83,15 @@ async function initApp() {
     loadingStatus.textContent = `Uruchamianie three.js r${THREE.REVISION}, WebGPU i shaderów TSL...`;
   }
 
+  const freePainted = GANG ? freeCanvases(THREE) : null; // before the first texture is painted
   // 1. Initialize Three.js WebGPURenderer with 32-bit float reversedDepthBuffer
   const renderer = new THREE.WebGPURenderer({
     antialias: true,
     powerPreference: 'high-performance',
     reversedDepthBuffer: true
   });
-  renderer.setPixelRatio(1.0);
+  renderer.setPixelRatio(pixelRatio(window.innerWidth, window.innerHeight));
+  document.body.classList.toggle('gang', GANG);
   // ?film on localhost: the game records a showreel by itself at 1920×1080 (js/film.js)
   const FILM = new URLSearchParams(location.search).has('film') && ['localhost', '127.0.0.1'].includes(location.hostname);
   if (FILM) renderer.setSize(1920, 1080, false);
@@ -98,6 +110,8 @@ async function initApp() {
   };
 
   await renderer.init();
+  let pictureUp = false; // the loading screen is gone
+  if (GANG) watchPicture(renderer, rescue, { ready: () => pictureUp });
   markInit('renderer');
 
   // 2. Build Scene & Physical Atmospheric Sky / PMREM IBL / 4096x4096 Shadow Lighting
@@ -106,7 +120,7 @@ async function initApp() {
   markInit('lighting');
 
   if (loadingStatus) {
-    loadingStatus.textContent = 'Budowanie ulic Bielan...';
+    loadingStatus.textContent = GANG ? 'Zdejmujemy tablice...' : 'Budowanie ulic Bielan...';
   }
 
   // 3. Build the ground & streets of Bielany, the LoD1 buildings, street details & traffic. First the terrain (the
@@ -145,6 +159,11 @@ async function initApp() {
   const trams = createTrams(scene, { blockers: trafficSystem.blockers });
   markInit('trams');
   streetDetails.addSignals(trafficSystem.network); // the signal heads stand at the junctions the network signals
+  let places = null, dressing = null; // what stands in the open: entrances, shops, kiosks, yards (js/gang/places.js)
+  if (GANG) {
+    dressing = buildDressing(scene, { network: trafficSystem.network, colliders: allColliders, low: LOW });
+    places = buildPlaces(scene, { network: trafficSystem.network, colliders: allColliders, parked: dressing.parked, low: LOW });
+  }
   const highwayTraffic = createHighwayTraffic(scene, cityGrid.highwayLanes);
   buildRoadPaint(scene, trafficSystem.network);
   markInit('roadPaint');
@@ -155,15 +174,19 @@ async function initApp() {
   const controllerManager = new ThirdPersonControllerManager(scene, allColliders);
   // Playing with others (Faza 5): the other players, drawn from the traffic's models; connects after the first frame
   const multiplayer = new MultiplayerClient({ urzad: URZAD });
+  const beforeRemote = new Set(scene.children);
   const remotePlayers = new RemotePlayers(scene, { overlay: document.getElementById('player-names') });
+  const remoteMeshes = GANG ? scene.children.filter((o) => !beforeRemote.has(o)) : []; // 2.0 plays alone: see the warm-up frame
   // "Nawiguj" to a player (the phone's Gracze app): the waypoint follows them while they move
   const followWaypoint = { x: 0, z: 0, name: '' };
   let followPlayer = null;
+  let life = null; // the people and animals of the open ground (js/gang/life.js)
+  let gang = null; // Szczęśliwe Bielany 2.0 (js/gang/), made after the first frame's compile
   let sharedTaxi = null; // made with the phone (it needs the missions), see below
   let sharedCalls = null; // shared fire-service calls (step 5.6), made with the firefighter, see below
   // Reuse teleport placement so saved players return at rest, close to their last positions.
   try {
-    const saved = JSON.parse(localStorage.getItem(PLAYER_STATE_KEY));
+    const saved = GANG ? null : JSON.parse(localStorage.getItem(PLAYER_STATE_KEY)); // 2.0 starts where the job starts
     if (saved?.version === 1) {
       for (const mode of Object.keys(controllerManager.entities)) {
         const p = saved.entities?.[mode];
@@ -176,7 +199,7 @@ async function initApp() {
   } catch { /* Missing or unavailable storage does not prevent playing. */ }
 
   function savePlayerState() {
-    if (FILM) return; // the showreel leaves the saved player alone
+    if (FILM || GANG) return; // the showreel & 2.0 leave the saved player alone
     try {
       const entities = Object.fromEntries(Object.entries(controllerManager.entities).map(([mode, entity]) => [mode, {
         x: entity.position.x, y: entity.position.y, z: entity.position.z, heading: entity.heading
@@ -186,6 +209,7 @@ async function initApp() {
   }
 
   const cameraSystem = new CameraSystem(renderer.domElement, controllerManager);
+  if (GANG) cameraSystem.camera.layers.enable(NEAR_SHADOW_LAYER); // small casters: view & near cascade only (scene-culling.js)
   if (FILM) cameraSystem.onResize(1920, 1080);
   const touchControls = new TouchControls(controllerManager);
   const soundButton = document.getElementById('btn-sound');
@@ -212,10 +236,16 @@ async function initApp() {
 
   // Area-wide static geometry: chunk & distance-cull the small props, shadow stand-ins for the big casters
   // (scene-culling.js)
-  const cullingRoots = ['BielanyCityGrid', 'BielanyBuildings', 'BielanyLandmarks', 'BielanyStreetDetails']
+  const cullingRoots = ['BielanyCityGrid', 'BielanyBuildings', 'BielanyLandmarks', 'BielanyStreetDetails', 'BielanyDressing', 'BielanyPlaces']
     .map((name) => scene.getObjectByName(name))
     .filter(Boolean);
-  setupSceneCulling(scene, cullingRoots, lightingSystem.sunLight.shadow);
+  const groundRoots = GANG ? [...cullingRoots, ...scene.children.filter((o) => o.isMesh || /Paint|Tram|Bridge|Forest/i.test(o.name))] : [];
+  // 2.0: fewer, larger pieces (the processor pays per draw call, see static-chunks.js); phones get smaller ones
+  if (GANG) mergeStatic(['BielanyBuildings', 'BielanyBridges'].map((n) => scene.getObjectByName(n)).filter(Boolean), LOW ? 640 : 1000);
+  setupSceneCulling(scene, cullingRoots, lightingSystem.sunLight.shadow, [...chunkStatic([...new Set(groundRoots)], LOW ? 400 : GANG ? 640 : 320), ...(places?.chunks || [])]);
+  if (GANG) scene.children.filter((o) => /^People(Near|Far)$/.test(o.name)).forEach((o) => o.layers.set(NEAR_SHADOW_LAYER)); // their shadows beyond 60 m are a few texels
+  const still = new Set([...groundRoots.map((o) => o.name), 'ShadowProxies']);
+  if (GANG) freeze(scene.children.filter((o) => o.isGroup && still.has(o.name)));
   markInit('culling');
 
   // On WebGPU, small InstancedMeshes (<= 1000 instances) keep their matrices in uniform buffers that three.js
@@ -235,7 +265,11 @@ async function initApp() {
   // The multisampled colour attachments (output, normal, metalRough) only need resolving, never storing: discarding
   // them spares the GPU writing 3 x 4 samples per pixel to memory every frame (transient, memoryless attachments where
   // the browser supports them). The multisampled depth stays stored: SSR reads it.
-  scenePass.renderTarget.storeMultisampledColorBuffer = false;
+  // Not in Safari (every browser of an iPhone): there the first change of the picture's size after it (a turned phone, the
+  // address bar sliding away, js/governor.js) ends in a GPU error, for which WebKit kills the process that draws: a black
+  // screen under a game that runs on (27.2, 2026-12-22).
+  const WEBKIT = /AppleWebKit/.test(navigator.userAgent) && !/Chrom(e|ium)\//.test(navigator.userAgent);
+  if (!WEBKIT) scenePass.renderTarget.storeMultisampledColorBuffer = false;
   const ssrFade = smoothstep(360.0, 180.0, positionView.z.negate());
   const maxSSRRoughness = 0.75;
   const sceneMRT = mrt({
@@ -245,33 +279,37 @@ async function initApp() {
   });
   sceneMRT.setBlendMode('normal', new THREE.BlendMode(THREE.MaterialBlending));
   sceneMRT.setBlendMode('metalRough', new THREE.BlendMode(THREE.MaterialBlending));
-  scenePass.setMRT(sceneMRT);
+  if (!LOW) scenePass.setMRT(sceneMRT); // phones have no mirrors: one picture, not three
 
   const scenePassColor = scenePass.getTextureNode('output');
   const scenePassDepth = scenePass.getTextureNode('depth');
-  const scenePassNormal = scenePass.getTextureNode('normal');
-  const scenePassMetalRough = scenePass.getTextureNode('metalRough');
+  const scenePassNormal = LOW ? null : scenePass.getTextureNode('normal');
+  const scenePassMetalRough = LOW ? null : scenePass.getTextureNode('metalRough');
 
-  const ssrPass = ssr(scenePassColor, scenePassDepth, scenePassNormal, {
-    metalnessNode: scenePassMetalRough.r,
-    roughnessNode: scenePassMetalRough.g,
-    camera: cameraSystem.camera
-  });
-  ssrPass.resolutionScale = 0.5;
-  ssrPass.blurQuality = 1;
-  ssrPass.maxDistance.value = 42;
-  ssrPass.thickness.value = 0.85;
-  // Fewer coarse steps, then refine detected hits to keep reflection edges precise.
-  ssrPass.quality.value = 0.25;
-  ssrPass.binaryRefine = true;
-  ssrPass.intensity.value = 0.50;
-  ssrPass.screenEdgeFadeBlack = true;
+  let reflections = vec4(0);
+  if (!LOW) {
+    const ssrPass = ssr(scenePassColor, scenePassDepth, scenePassNormal, {
+      metalnessNode: scenePassMetalRough.r,
+      roughnessNode: scenePassMetalRough.g,
+      camera: cameraSystem.camera
+    });
+    ssrPass.resolutionScale = 0.5;
+    ssrPass.blurQuality = 1;
+    ssrPass.maxDistance.value = 42;
+    ssrPass.thickness.value = 0.85;
+    // Fewer coarse steps, then refine detected hits to keep reflection edges precise.
+    ssrPass.quality.value = 0.25;
+    ssrPass.binaryRefine = true;
+    ssrPass.intensity.value = 0.50;
+    ssrPass.screenEdgeFadeBlack = true;
 
-  // Roughness mip blur must not spread reflections back onto matte or nonreflective surfaces.
-  const reflectionMask = scenePassMetalRough.r.greaterThan(0).select(smoothstep(maxSSRRoughness, 0.55, scenePassMetalRough.g), 0);
-  const reflections = ssrPass.mul(reflectionMask);
+    // Roughness mip blur must not spread reflections back onto matte or nonreflective surfaces.
+    const reflectionMask = scenePassMetalRough.r.greaterThan(0).select(smoothstep(maxSSRRoughness, 0.55, scenePassMetalRough.g), 0);
+    reflections = ssrPass.mul(reflectionMask);
+  }
   const colorGrade = createPostProcessing(renderer, scenePassColor, reflections);
   const renderPipeline = new THREE.RenderPipeline(renderer, colorGrade.outputNode);
+  if (GANG) renderPipeline.outputColorTransform = false; // done inside its own output (post-processing.js)
 
   // 6. Wire UI Controls (Strictly using safe DOM APIs: textContent, classList, addEventListener)
   const modeButtons = document.querySelectorAll('[data-mode]');
@@ -560,7 +598,7 @@ async function initApp() {
       }
     },
     onTeleport: teleportTo,
-    getOthers: () => remotePlayers.dots(multiplayer, performance.now())
+    getOthers: () => (gang ? gang.dots() : remotePlayers.dots(multiplayer, performance.now()))
   });
 
   teleportButtons.forEach((btn) => {
@@ -591,6 +629,7 @@ async function initApp() {
   // Global keyboard shortcuts for modes (1-4), cameras (V / 5-0), and HUD (H)
   window.addEventListener('keydown', (e) => {
     if (isTypingInField(e)) return;
+    if (GANG && !['KeyN', 'KeyM', 'KeyB', 'Escape'].includes(e.code)) return; // 2.0 has keys of its own
     switch (e.code) {
       case 'Digit1':
         selectMode('person');
@@ -651,6 +690,7 @@ async function initApp() {
   window.addEventListener('resize', () => {
     if (FILM) return; // the recording keeps its 1920×1080
     cameraSystem.onResize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(pixelRatio(window.innerWidth, window.innerHeight));
     renderer.setSize(window.innerWidth, window.innerHeight);
     placeModeIndicator();
     if (mapSystem.isFullMapOpen) {
@@ -986,7 +1026,19 @@ async function initApp() {
   // Initialize the UI and chase camera around the restored player, or the default taxi on a first visit.
   selectMode(controllerManager.activeMode);
   selectCamera('chase', true);
-  selectTime('autumn');
+  selectTime(GANG ? 'brud' : 'autumn');
+  if (GANG) {
+    gang = new Gang({ scene, controllers: controllerManager, cameras: cameraSystem, traffic: trafficSystem, audio: audioSystem, map: mapSystem, touch: touchControls, marker: missionMarker, trees: streetDetails.trees, poles: streetDetails.audioSignals });
+    globalThis.bielany.gang = gang;
+    life = new Life(scene, { places, dressing, controllers: controllerManager, fx: gang.fx, low: LOW });
+    globalThis.bielany.life = life;
+    mapSystem.onTeleport = () => null; // no jumping about in 2.0
+  }
+  // 2.0: what the game shows only later, a patrol or a gun, is hidden at first and so was left out of the shader
+  // compile: its first appearance in play stalled the frame while the pipelines were built. Shown for the compile and
+  // the warm-up frame (underground, behind the loading screen), hidden again after.
+  const cold = gang ? [...(gang.patrols?.list || []).map((p) => p.mesh), gang.people?.playerGun, ...(gang.people?.list || []).map((p) => p.gun)].filter((o) => o && !o.visible) : [];
+  for (const o of cold) o.visible = true;
   // the web fonts change the buttons' widths once they arrive
   if (document.fonts) document.fonts.ready.then(placeModeIndicator);
   markInit('ui');
@@ -1045,7 +1097,7 @@ async function initApp() {
     });
 
     renderer.setRenderTarget(scenePass.renderTarget);
-    renderer.setMRT(sceneMRT);
+    if (!LOW) renderer.setMRT(sceneMRT);
     const compile = async (object) => {
       // Each compile starts in a task of its own: compileAsync() keeps one precompilation state on the renderer,
       // which must not be mid-step for two of them in the same microtask checkpoint
@@ -1064,7 +1116,7 @@ async function initApp() {
         for (const object of job) await compile(object);
         done++;
         if (loadingStatus) {
-          loadingStatus.textContent = `Kompilowanie shaderów... ${Math.round((done / jobs.length) * 100)}%`;
+          loadingStatus.textContent = `${GANG ? 'Brudzimy blachy' : 'Kompilowanie shaderów'}... ${Math.round((done / jobs.length) * 100)}%`;
         }
         setLoadingProgress(done / jobs.length);
       }
@@ -1088,6 +1140,22 @@ async function initApp() {
 
   if (elFps) elFps.textContent = '60';
 
+  // 2.0: takes the quality down a step at a time when the frames come late, and back when there is room (js/governor.js).
+  // ?gov=off: not at all; ?gov=3: that step held, for measuring
+  const govQuery = new URLSearchParams(location.search).get('gov');
+  const governor = GANG && govQuery !== 'off' && !FILM ? new Governor({
+    fixed: govQuery !== null && govQuery !== '',
+    startLevel: Number(govQuery) || (SAVER ? 4 : 0),
+    apply: (step) => {
+      quality.scale = step.pixels;
+      lightingSystem.shadowReach = step.shadow;
+      setCullScale(step.cull);
+      renderer.setPixelRatio(pixelRatio(window.innerWidth, window.innerHeight));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+  }) : null;
+  globalThis.bielany.governor = governor;
+
   let speedLimit = 50, limitTimer = 0; // km/h, the cab's limit where it is
   const elLimit = document.getElementById('hud-limit');
   renderer.setAnimationLoop((now) => {
@@ -1099,13 +1167,14 @@ async function initApp() {
     lastTime = now;
     const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
     elapsed += dt;
+    if (governor && warmedUp && !document.hidden) governor.frame(rawDt * 1000);
 
     // Update 3rd-person controllers, camera, signals, traffic & vehicle collisions, building LODs, and dynamic shadow focus
     gamepadControls.update(dt);
     if (!photo.active) controllerManager.update(dt, elapsed); // photo mode freezes the player
     if (warmedUp) sharedTaxi.update(); // in another player's cab the passenger moves with it
     // the cab keeps to the street's speed limit (OpenStreetMap maxspeed, else the urban default), unless boosting
-    if (controllerManager.activeMode === 'car') {
+    if (!GANG && controllerManager.activeMode === 'car') {
       const car = controllerManager.getActiveEntity();
       limitTimer -= dt;
       if (limitTimer <= 0) {
@@ -1114,11 +1183,11 @@ async function initApp() {
         if (l) speedLimit = l;
       }
       const cap = (dispatch.siren ? Math.min(90, speedLimit + 30) : speedLimit) / 3.6; // on lights: +30 km/h
-      if (car.speed > cap && !controllerManager.keys.boost) car.speed = cap; // Shift (boost) ignores the limit
+      if (!GANG && car.speed > cap && !controllerManager.keys.boost) car.speed = cap; // Shift (boost) ignores the limit
     }
     if (film?.running) film.update(dt); // the showreel moves the player and the camera itself
     else if (!photo.active) cameraSystem.update(dt, elapsed);
-    if (warmedUp) {
+    if (warmedUp && !GANG) {
       const me = controllerManager.getActiveEntity();
       multiplayer.update({ x: me.position.x, y: me.position.y, z: me.position.z, h: me.heading, m: sharedTaxi.riding ? 'passenger' : controllerManager.activeMode, v: me.speed });
       remotePlayers.update(dt, multiplayer, cameraSystem.camera, now, { x: me.position.x, y: me.position.y, z: me.position.z, m: controllerManager.activeMode });
@@ -1152,8 +1221,9 @@ async function initApp() {
     {
       const ent = controllerManager.getActiveEntity();
       missionNote = missions.update(dt, { x: ent.position.x, z: ent.position.z, speed: ent.speed, mode: controllerManager.activeMode });
-      if (warmedUp && !missions.active) missionMarker.hide();
-      if (warmedUp) guide.update(dt, ent.position);
+      if (warmedUp && !missions.active && !GANG) missionMarker.hide();
+      if (warmedUp && !GANG) guide.update(dt, ent.position);
+      if (warmedUp && gang) { gang.update(dt, elapsed); life.update(dt, gang); }
       const note = taxi.update(dt, { x: ent.position.x, z: ent.position.z, speed: ent.speed, mode: controllerManager.activeMode, heading: ent.heading }, elapsed);
       if (note) { taxiNote = note; taxiNoteUntil = performance.now() + 2500; }
       passenger.update(elapsed);
@@ -1184,6 +1254,8 @@ async function initApp() {
       renderPipeline.render();
       for (const o of culled) o.frustumCulled = true;
       markInit('warmup');
+      for (const o of cold) o.visible = false;
+      for (const o of remoteMeshes) o.visible = false; // drawn once to compile, then not: nobody else is in the game
     }
     renderPipeline.render();
     photo.afterRender();
@@ -1198,10 +1270,13 @@ async function initApp() {
         markInit('gpu');
         console.log(`[init] ${initTimings.join(', ')}`);
         initTimings = null;
+        if (freePainted) console.log(`[painted] ${Math.round(freePainted(renderer.backend) / 1048576)} MB of canvases let go`);
         if (loadingOverlay) loadingOverlay.classList.add('hidden');
         audioSystem.ready = true;
+        pictureUp = true;
         setLoadingProgress(1);
-        multiplayer.start();
+        if (gang) gang.begin();
+        else multiplayer.start();
         film?.start();
       });
     }
@@ -1240,4 +1315,9 @@ async function initApp() {
   });
 }
 
-initApp();
+initApp().catch((error) => {
+  // say it on the screen: on a phone nobody sees the console
+  console.error(error);
+  const status = document.getElementById('loading-status');
+  if (status) status.textContent = `Gra nie ruszyła na tym urządzeniu. Powód: ${String(error?.message || error).slice(0, 160)}`;
+});

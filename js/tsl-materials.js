@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { GANG, LOW } from './quality.js';
 import {
   Fn,
   float,
@@ -255,14 +256,16 @@ function createTreeMaterial(leafAtlas) {
   })();
 
   // Coverage: leaf cards from the atlas; bark is opaque from outside (its back faces are dropped)
-  const alpha = mix(float(frontFacing), leaf.a, isLeaf);
+  // 2.0: leaves right in front of the camera go, so a branch never hides the player (their shadows stay)
+  const near = GANG ? smoothstep(3.0, 6.5, length(positionWorld.sub(cameraPosition))) : float(1);
+  const alpha = mix(float(frontFacing), leaf.a.mul(near), isLeaf);
   mat.alphaTestNode = float(0.5);
-  mat.maskShadowNode = alpha.greaterThan(0.5);
+  mat.maskShadowNode = mix(float(frontFacing), leaf.a, isLeaf).greaterThan(0.5);
 
   mat.colorNode = Fn(() => {
     // Leaves: per-tree tint x atlas brightness, a share of sun-yellowed and of cooler leaves, brown twigs & stalks,
     // darker deep in the crown
-    const tint = aData.xyz;
+    const tint = GANG ? mix(aData.xyz, vec3(color(0x5a4630)), 0.72) : aData.xyz;
     const base = tint.mul(leaf.r.mul(1.4));
     const warm = smoothstep(0.62, 1.0, leaf.g).mul(0.55);
     const cool = smoothstep(0.38, 0.0, leaf.g).mul(0.45);
@@ -380,7 +383,22 @@ function createRoadSurfaceMaterial() {
 
     // Water filling the pores darkens the surface: damp stains & pools most, the overall wet film a little
     const wetDarkening = mix(mix(float(1.0), float(0.72), damp), float(0.6), puddle).mul(mix(float(1.0), float(0.8), film));
-    return mix(baseAsphalt, cManhole.mul(mhRings), isManhole).mul(wetDarkening);
+    if (!GANG) return mix(baseAsphalt, cManhole.mul(mhRings), isManhole).mul(wetDarkening);
+    // 2.0: squares cut out and poured again, their edges tarred; crazed cracks; crumbling holes
+    const cellP = vec2(wx.mul(0.86).add(wz.mul(0.5)), wz.mul(0.86).sub(wx.mul(0.5))).div(5.2);
+    const id = floor(cellP), inCell = fract(cellP);
+    const size = vec2(hash2D(id.add(3.1)), hash2D(id.add(8.7))).mul(0.3).add(0.12);
+    const q = abs(inCell.sub(0.5)).sub(size);
+    const box = max(q.x, q.y);
+    const has = step(0.62, hash2D(id.add(41.3)));
+    const patched = float(1).sub(smoothstep(-0.004, 0.004, box)).mul(has);
+    const seam = float(1).sub(smoothstep(0.0, 0.014, abs(box))).mul(has).mul(detail);
+    const crackField = noise2D(vec2(wx, wz).mul(0.9)).add(noise2D(vec2(wx, wz).mul(2.7)).mul(0.4));
+    const cracks = float(1).sub(smoothstep(0.0, 0.028, abs(crackField.sub(0.72)))).mul(smoothstep(0.45, 0.7, noise2D(vec2(wx, wz).mul(0.11)))).mul(detail);
+    const hole = smoothstep(0.80, 0.86, noise2D(vec2(wx, wz).mul(0.55)).mul(0.8).add(noise2D(vec2(wx, wz).mul(2.1)).mul(0.2)));
+    const poured = mix(baseAsphalt, baseAsphalt.mul(mix(0.62, 1.3, hash2D(id.add(17.9)))), patched);
+    const broken = mix(poured.mul(float(1).sub(max(seam.mul(0.6), cracks.mul(0.55)))), vec3(color(0x3a332b)).mul(fineGrain.mul(0.6).add(0.6)), hole);
+    return mix(broken, cManhole.mul(mhRings), isManhole).mul(wetDarkening);
   })();
 
   mat.roughnessNode = Fn(() => {
@@ -437,7 +455,7 @@ function createRoadPaintMaterial() {
     depthWrite: false,
     metalness: 0.0
   });
-  mat.mrtNode = _transparentEffectMRT; // SSR keeps seeing the asphalt (and its puddles) underneath
+  if (!LOW) mat.mrtNode = _transparentEffectMRT; // SSR keeps seeing the asphalt (and its puddles) underneath
 
   const paint = attribute('paint', 'vec3');
   const side = attribute('side', 'vec2');
@@ -600,9 +618,9 @@ function createParkLawnMaterial(isMeadow = false) {
     roughness: 0.86
   });
 
-  const cGrassDeep = color(isMeadow ? 0x2c5c28 : 0x224c20);
-  const cGrassMid = color(isMeadow ? 0x457d36 : 0x36682c);
-  const cGrassSun = color(0x6b9c3e);
+  const cGrassDeep = color(GANG ? 0x39382a : isMeadow ? 0x2c5c28 : 0x224c20);
+  const cGrassMid = color(GANG ? 0x55523a : isMeadow ? 0x457d36 : 0x36682c);
+  const cGrassSun = color(GANG ? 0x7a7450 : 0x6b9c3e);
 
   mat.colorNode = Fn(() => {
     const wp = positionWorld.xz;
@@ -616,7 +634,11 @@ function createParkLawnMaterial(isMeadow = false) {
       cGrassMid,
       macroPatch.mul(0.45).add(midClover.mul(0.35)).add(mowStripe.mul(0.20))
     );
-    return mix(baseLawn, cGrassSun, microBlade.mul(0.38));
+    const lawn = mix(baseLawn, cGrassSun, microBlade.mul(0.38));
+    if (!GANG) return lawn;
+    // trodden to mud in patches
+    const mud = smoothstep(0.56, 0.74, noise2D(wp.mul(0.16)).mul(0.65).add(noise2D(wp.mul(0.9)).mul(0.35)));
+    return mix(lawn, vec3(color(0x3f3428)).mul(noise2D(wp.mul(5.0)).mul(0.5).add(0.7)), mud.mul(0.85));
   })();
 
   mat.normalNode = Fn(() => {
@@ -639,6 +661,7 @@ function createParkLawnMaterial(isMeadow = false) {
 }
 
 // Transparent decal/effect planes & sprites preserve the underlying road/scene G-buffer in MRT (zero RGB & zero alpha on normal & metalRough)
+// (phones draw one picture: no reflections, so no buffers for them to spare, main.js)
 const _transparentEffectMRT = mrt({
   normal: vec4(0.0, 0.0, 0.0, 0.0),
   metalRough: vec4(0.0, 0.0, 0.0, 0.0)
@@ -670,7 +693,7 @@ function createContactShadowMaterial() {
   mat.colorNode = Fn(() => color(0x020305))();
   mat.opacityNode = shadowOpacity;
   // Smoothly occlude wet-road SSR under the vehicle footprint proportional to shadow opacity (0 at quad edges)
-  mat.mrtNode = mrt({
+  if (!LOW) mat.mrtNode = mrt({
     normal: vec4(0.0, 0.0, 0.0, 0.0),
     metalRough: vec4(0.0, 1.0, 0.0, shadowOpacity.mul(0.88))
   });
@@ -691,7 +714,7 @@ function createCarFlareMaterial() {
     fog: false,
     blending: THREE.AdditiveBlending
   });
-  mat.mrtNode = _transparentEffectMRT;
+  if (!LOW) mat.mrtNode = _transparentEffectMRT;
   const p = attribute('flarePos', 'vec4');
   mat.positionNode = p.xyz;
   mat.scaleNode = vec2(p.w, p.w);
@@ -718,3 +741,4 @@ export {
   createContactShadowMaterial,
   createCarFlareMaterial
 };
+export { noise2D };

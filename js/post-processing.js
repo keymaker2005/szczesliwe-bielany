@@ -14,8 +14,13 @@ import {
   smoothstep,
   length,
   screenUV,
-  screenSize
+  screenSize,
+  screenCoordinate,
+  renderOutput,
+  floor,
+  fract
 } from 'three/tsl';
+import { GANG } from './quality.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 
 // Scene-linear color grading and lens bloom, composed in the existing final render pass.
@@ -23,6 +28,7 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 // Exposure and white balance belong to the camera, independently of the physical lighting presets.
 // Keep exposure restrained for ACES; stronger bloom stays selective so midtones retain their contrast.
 const LOOKS = {
+  brud:     { exposure: 1.02, contrast: 1.17, saturation: 0.62, balance: [1.03, 1.005, 0.92], bloom: 0.08, threshold: 1.60 },
   autumn:   { exposure: 1.03, contrast: 1.10, saturation: 1.10, balance: [1.05, 1.00, 0.94], bloom: 0.18, threshold: 1.30 },
   golden:   { exposure: 1.04, contrast: 1.12, saturation: 1.08, balance: [1.045, 1.00, 0.955], bloom: 0.24, threshold: 1.20 },
   midday:   { exposure: 1.00, contrast: 1.10, saturation: 1.06, balance: [1.015, 1.00, 0.985], bloom: 0.18, threshold: 1.35 },
@@ -73,6 +79,16 @@ function createPostProcessing(renderer, sceneColor, reflections) {
     return vec4(color.mul(vignette), 1.0);
   })();
 
+  // 2.0: few tones, the steps between them broken up by a 4 x 4 pattern, as on the consoles of 2000. Works on the
+  // finished picture, so the tone mapping & colour space are done here (main.js turns the pipeline's own off)
+  const coarse = Fn(() => {
+    const c = renderOutput(outputNode).rgb;
+    const p = floor(screenCoordinate.xy);
+    const two = (v) => fract(v.x.div(2).add(v.y.mul(v.y).mul(0.75)));
+    const bayer = two(floor(p.mul(0.5))).mul(0.25).add(two(p));
+    return vec4(floor(c.mul(44).add(bayer)).div(44), 1.0);
+  });
+
   function applyPreset(id) {
     const look = LOOKS[id] || LOOKS.golden;
     exposure.value = look.exposure;
@@ -84,7 +100,7 @@ function createPostProcessing(renderer, sceneColor, reflections) {
   }
 
   applyPreset('golden');
-  return { outputNode, applyPreset };
+  return { outputNode: GANG ? coarse() : outputNode, applyPreset };
 }
 
 export { createPostProcessing };
