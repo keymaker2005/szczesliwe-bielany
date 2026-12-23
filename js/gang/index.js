@@ -1,6 +1,5 @@
 // js/gang/index.js
-// Szczęśliwe Bielany 2.0, the trial: one job, "Trzy minuty". On foot to the car, a parcel across the district against
-// the clock, the police on your tail, and people at the other end who would rather not pay.
+// Szczęśliwe Bielany 2.0: the world of the jobs. What a job is about, stage by stage, is js/gang/jobs.js.
 // The city (streets, houses, traffic, walkers, map, sound mixer) is the one of 1.1. This module takes over the
 // player: how the car drives and breaks, getting in and out, stealing, shooting, patrols, the job and its screen.
 
@@ -8,7 +7,9 @@ import * as THREE from 'three/webgpu';
 import { findRoute } from '../gps-route.js';
 import { surfaceY } from '../bridges.js';
 import { isTypingInField, ISLAND_BOUNDS, getIslandBoundsAtZ } from '../city-config.js';
-import { clamp, knockDamage, Heat, hitChance, JOB, payFor, clock } from './rules.js';
+import { clamp, knockDamage, Heat, hitChance, clock } from './rules.js';
+import { JOBS } from './jobs.js';
+import { Debt, zl } from './debt.js';
 import { drive } from './drive.js';
 import { createKanciak, createStreetBody, dent } from './car-model.js';
 import { createFx } from './fx.js';
@@ -25,7 +26,6 @@ import { createSolids, HULL } from './solids.js';
 
 const GUN = { rate: 0.27, clip: 12, reload: 1.35, range: 62, person: 38, car: 11 };
 const CRUISE = 14.5; // m/s (52 km/h): with the traffic; faster only on the gas
-const CARDS = ['r_karta1', 'r_karta2', 'r_karta3'];
 
 class Gang {
   constructor(ctx) {
@@ -45,7 +45,10 @@ class Gang {
     });
     this.controllers.solids = this.solids; // sight.js looks through it
     this.sounds = createSounds(this.audio);
-    this.heat = new Heat(JOB.heat);
+    this.heat = new Heat();
+    let store = null; try { store = localStorage; } catch { /* then the debt lasts as long as the page */ }
+    this.debt = new Debt(store, JOBS.length);
+    this.n = Math.min(this.debt.next, JOBS.length - 1);
     this.hud = createHud({ minimap: document.getElementById('minimap-canvas') });
     this.voices = new Voices(this.audio, this.hud);
     this.loud = keepLoud(this.audio);
@@ -141,6 +144,7 @@ class Gang {
     input.limit = gas ? 99 : Math.max(2.5, CRUISE * pace);
     input.throttle = wreck ? 0 : throttle; input.steer = wreck ? 0 : steer; input.hand = wreck ? true : hand;
     so.gather(c.position.x, c.position.z, 12 + speed * dt);
+    c.pushing = Math.abs(input.throttle) > 0.3 && !input.hand;
     let touched = false, gained = 0;
     for (let i = 0; i < steps; i++) {
       const was = c.speed;
@@ -211,7 +215,7 @@ class Gang {
     const now = this.played;
     if (now - this.lastKnock < 0.22 && speed < this.lastKnockSpeed * 1.5) return;
     this.lastKnock = now; this.lastKnockSpeed = speed;
-    const points = knockDamage(speed) * (by === 'cop' ? 0.45 : by === 'car' ? 0.6 : 0.9);
+    const points = knockDamage(speed) * (by === 'cop' ? 0.45 * (this.job.ram ?? 1) : by === 'car' ? 0.6 : 0.9) * (this.job.wear ?? 1);
     if (!points) return;
     const c = this.car, s = Math.sin(c.heading), co = Math.cos(c.heading), dx = x - c.position.x, dz = z - c.position.z;
     dent(this.body, dx * co - dz * s, 0.65, dx * s + dz * co, nx * co - nz * s, nx * s + nz * co, Math.min(0.3, speed * 0.015));
@@ -348,7 +352,7 @@ class Gang {
   enterOwn() {
     this.sounds.door();
     this.swap('car');
-    if (this.stage === 'getin') this.setOff();
+    this.job.took(this, this.inPrize);
   }
 
   // The body you drive stays where it stands (as one of `left`), and you take over another
@@ -365,7 +369,7 @@ class Gang {
     const l = { group: g, x: old.position.x, z: old.position.z, yaw: old.heading, wreck: this.blacha <= 0, blacha: this.blacha, shell: this.body, vx: 0, vz: 0, spin: 0, hull: old.hull || null };
     l.phys = { position: { x: l.x, y: old.position.y, z: l.z }, heading: l.yaw, speed: 0, vx: 0, vz: 0, angularVel: 0, hull: l.hull, body: l, tracker: this.solids.tracker() };
     this.left.push(l);
-    if (this.left.length > 4) this.scene.remove(this.left.shift().group);
+    if (this.left.length > 4) { const i = this.left.findIndex((o) => o.shell !== this.prize); this.scene.remove(this.left.splice(i, 1)[0].group); } // never the car of the job
     this.body = null;
   }
 
@@ -382,7 +386,7 @@ class Gang {
     this.blacha = blacha;
     this.sounds.door();
     this.swap('car');
-    if (this.stage === 'getin') this.setOff();
+    this.job.took(this, this.inPrize);
   }
 
   stolenOne(kind) {
@@ -427,6 +431,51 @@ class Gang {
     this.takeBody(l.shell, l.hull, l.x, l.z, l.yaw, l.blacha);
   }
 
+  // ------------------------------------------------------------------ the car a job is about
+  // It stands where the job says until somebody takes it; after that it is where its bodywork is
+  setPrize(spec) {
+    this.prize = createKanciak({ paint: spec.paint, roof: spec.paint, plate: spec.plate });
+    const g = new THREE.Group();
+    g.add(this.prize.group);
+    wheels(g);
+    g.position.set(spec.x, surfaceY(spec.x, spec.z), spec.z);
+    g.rotation.set(0, spec.heading, 0, 'YXZ');
+    this.scene.add(g);
+    this.stand = { group: g, x: spec.x, z: spec.z, yaw: spec.heading };
+    this.prizeWas = 100;
+  }
+
+  clearPrize() {
+    if (this.stand) this.scene.remove(this.stand.group);
+    this.stand = this.prize = null; this.owner = null; this.wokenAt = this.calledAt = 0;
+  }
+
+  takePrize() {
+    const s = this.stand;
+    this.stand = null;
+    this.scene.remove(s.group);
+    s.group.remove(this.prize.group);
+    this.stolenOne('cudzy-woz');
+    this.sounds.clang(5);
+    this.takeBody(this.prize, null, s.x, s.z, s.yaw, 100);
+  }
+
+  get inPrize() { return this.inCar && !!this.prize && this.body === this.prize; }
+  get prizeLeft() { return this.prize && this.body !== this.prize ? this.left.find((l) => l.shell === this.prize) || null : null; }
+  get prizeBlacha() { return this.body === this.prize ? this.blacha : this.prizeLeft?.blacha ?? 100; }
+  prizeAt() {
+    const o = this._prizeAt ??= { x: 0, y: 0, z: 0 }, p = this.body === this.prize ? this.car.position : this.stand || this.prizeLeft || this.car.position;
+    o.x = p.x; o.z = p.z; o.y = surfaceY(p.x, p.z);
+    return o;
+  }
+
+  // The owner, from wherever he has got to; from his window while he is still inside
+  shoutOwner(key) {
+    const o = this.owner?.active ? this.owner : this.job.owner;
+    if (this.owner?.dead) return;
+    this.voices.say(key, { distance: Math.min(24, Math.hypot(o.x - this.me.position.x, o.z - this.me.position.z) * 0.6) });
+  }
+
   // The nearest car there is to take within `reach` m of the player: { d, x, z, label, run } or null. d is measured to
   // the bodywork, so that a car can be opened from any side
   carNear(reach) {
@@ -438,6 +487,7 @@ class Gang {
       if (d < best.d) { best.d = d; best.x = x; best.z = z; best.kind = kind; best.it = it; }
     };
     for (const c of this.traffic.cars) if (c.edge && c.speed <= 7 && Math.abs(c.x - p.x) < reach + 3 && Math.abs(c.z - p.z) < reach + 3) look('ruch', c, c.x, c.z, c.yaw, c.halfWidth || HULL.hx, c.half || HULL.hz);
+    if (this.stand) look('zlecenie', this.stand, this.stand.x, this.stand.z, this.stand.yaw, HULL.hx, HULL.hz);
     for (const l of this.left) if (!l.wreck) look('swoje', l, l.x, l.z, l.yaw, HULL.hx, HULL.hz);
     for (const k of this.controllers.nearColliders(p.x, p.z, reach + 3)) if (k.kind === 'parked' && k.maxY < 1e5) look('postoj', k, k.obb.cx, k.obb.cz, Math.atan2(k.obb.sn, k.obb.cs), k.obb.hx, k.obb.hz);
     return best.it ? best : null;
@@ -452,7 +502,7 @@ class Gang {
     const n = this.carNear(2.4);
     if (!n) return null;
     const { kind, it, x, z } = n;
-    return { label: kind === 'swoje' ? 'Wsiądź' : 'Weź auto', run: () => (kind === 'ruch' ? this.steal(it) : kind === 'swoje' ? this.goBack(it) : this.hotwire(it)), x, z };
+    return { label: kind === 'swoje' ? 'Wsiądź' : 'Weź auto', run: () => (kind === 'zlecenie' ? this.takePrize() : kind === 'ruch' ? this.steal(it) : kind === 'swoje' ? this.goBack(it) : this.hotwire(it)), x, z, kind };
   }
 
   // ------------------------------------------------------------------ shooting
@@ -528,14 +578,17 @@ class Gang {
   }
 
   // ------------------------------------------------------------------ the job
+  get job() { return JOBS[this.n]; }
+
   reset() {
     this.stage = 'title';
-    this.played = 0; this.frames = 0; this.left0 = JOB.limit; this.blacha = 100; this.skora = 100;
+    this.played = 0; this.frames = 0; this.left0 = this.job.limit; this.blacha = 100; this.skora = 100;
+    this.heat.max = this.job.heat; this.clearPrize();
     this.lastKnock = -9; this.lastKnockSpeed = 0; this.lastHurt = -9;
     this.clip = GUN.clip; this.reload = 0; this.cool = 0; this.shots = 0; this.killed = 0; this.stolen = 0; this.hitPeople = 0;
     this.target = null; this.said = new Set(); this.spawnAt = 0; this.wayAt = 0; this.way = null; this.wayAll = null;
     this.muzzle = new THREE.Vector3();
-    this.heat.reset(); this.patrols.clear(); this.people.clear(); this.fx.clear(); this.voices.reset(); this.pilot.reset(); this.hud.hush(); this.markers.reset();
+    this.heat.reset(); this.patrols.clear(); this.patrols.terms(this.job); this.people.clear(); this.fx.clear(); this.voices.reset(); this.pilot.reset(); this.hud.hush(); this.markers.reset();
     for (const l of this.left) this.scene.remove(l.group);
     this.left.length = 0;
     this.solids.reset(); this.fx.clearFalls();
@@ -545,49 +598,58 @@ class Gang {
     this.bag.position.y = -50;
     this.seenByLaw = this.metLaw = this.wasHunted = false; this.hadPatrols = 0; this.sawFor = this.lostFor = 0; this.kasaAt = this.strzelajAt = 0; this.shoutAt = 3; this.callAt = 2; this.shotsHeard = 0;
     this.setBody(this.ownBody());
-    const c = this.car, p = this.person, a = JOB.start;
+    const c = this.car, p = this.person, a = this.job.start;
     c.position.set(a.x, surfaceY(a.x, a.z), a.z);
     Object.assign(c, { heading: a.heading, speed: 0, vx: 0, vz: 0, angularVel: 0, yawRate: 0, steerAngle: 0, slip: 0 });
     c.chassisPivot.rotation.set(0, 0, 0);
     c.mesh.position.copy(c.position); c.mesh.rotation.y = c.heading;
-    const s = Math.sin(a.heading), co = Math.cos(a.heading);
-    p.position.set(a.x - co * 3.4 - s * 5.2, 0, a.z + s * 3.4 - co * 5.2);
+    const s = Math.sin(a.heading), co = Math.cos(a.heading), foot = a.foot || { x: a.x - co * 3.4 - s * 5.2, z: a.z + s * 3.4 - co * 5.2, heading: a.heading };
+    p.position.set(foot.x, 0, foot.z);
     p.position.y = this.controllers.getGroundHeight(p.position.x, p.position.z, 'person');
-    p.heading = a.heading; p.speed = 0; p.verticalVel = 0;
+    p.heading = foot.heading; p.speed = 0; p.verticalVel = 0;
     p.rig.reset(p.position.x, p.position.z, p.heading, (o, x, z) => this.controllers.getGroundHeight(x, z, 'person', p.position.y), this.controllers);
     this.swap('person');
     this.cameras.resetForTeleport();
-    this.map.waypoint = { x: JOB.drop.x, z: JOB.drop.z, name: 'Nocznickiego' };
-    // the people who wait for the parcel
-    const d = JOB.drop;
-    [[0, 0, true], [3.4, 1.6], [-2.6, 2.8], [1.2, 5.2]].forEach(([x, z, boss]) => { const g = this.people.add('gun', d.x + x, d.z + z, Math.PI * 0.75); if (g) g.boss = !!boss; });
+    this.job.reset(this);
+    this.aim(this.job.target(this), '');
   }
+
+  // where the corner map leads
+  aim(p, name) { this.map.waypoint = { x: p.x, z: p.z, name }; }
 
   cover(on) { document.body.classList.toggle('covered', on); }
 
-  async begin(first = true) {
+  // told: Rysiek has said already what this one is about (another try at the same job)
+  async begin({ title = true, told = false } = {}) {
     this.cover(true);
-    if (first) {
-      await this.hud.title(this.touch.available, this.loud);
+    if (title) {
+      const pick = await this.hud.title(this.touch.available, this.loud, { debt: this.debt, zl, jobs: JOBS.map((j) => j.name), n: this.n });
       this.loud.start();
-      const heard = this.voices.load();
-      this.log('start');
-      // the first cards wait a moment for their recordings, so that the job is heard and not read
-      await Promise.race([heard, new Promise((r) => setTimeout(r, 1500))]);
-      await this.hud.cards(CARDS.map((k) => LINES[k][1]), (i) => { this.voices.now += 9; this.voices.say(CARDS[i], { silent: true }); return this.voices.length(CARDS[i]) + 0.45; });
+      if (pick !== this.n) { this.n = pick; this.reset(); }
+      this.voices.load();
+      this.log('start', this.job.id);
+    }
+    if (!told) {
+      const cards = this.job.cards;
+      await this.voices.ready([...cards, this.job.id === 'trzy-minuty' ? 'r_auto' : 'c_szukaj'], 1500); // so that the job is heard and not read
+      await this.hud.cards(cards.map((k) => LINES[k][1]), (i) => { this.voices.now += 9; this.voices.say(cards[i], { silent: true }); return this.voices.length(cards[i]) + 0.45; });
       this.voices.hush();
     }
     this.cover(false);
     this.stage = 'getin';
     this.sounds.phone();
-    this.voices.say('r_auto');
+    this.job.begin(this);
   }
 
-  setOff() {
+  setOff(line) {
     this.stage = 'drive';
+    this.aim(this.job.goal, this.job.goalName);
     this.log('ruszyl');
-    this.voices.say('r_start');
+    if (line) this.voices.say(line);
   }
+
+  // There, but not alone
+  shake(line) { this.stage = 'shake'; this.voices.say(line); this.log('z_ogonem'); }
 
   startFight() {
     if (this.stage === 'fight') return;
@@ -608,27 +670,38 @@ class Gang {
     await new Promise((r) => setTimeout(r, why === 'zlapany' ? 2300 : 1500));
     this.cover(true);
     this.voices.say(end, { silent: true });
-    await this.hud.end({ won: false, head, line: LINES[end][1], rows: this.rows() });
-    this.reset();
-    this.begin(false);
+    const d = this.debt.failed();
+    const go = await this.hud.end({ won: false, head, line: LINES[end][1], rows: [['Dług', `${zl(d.was)} → ${zl(d.now)}`], ...this.rows()], next: 'Od nowa', menu: 'Zlecenia' });
+    this.again(go !== 'menu', true);
   }
 
-  async win() {
+  async win(wait = 900) {
+    if (this.stage === 'over') return;
+    const job = this.job, pay = job.pay(this), end = job.won(this), rows = this.rows();
     this.stage = 'over';
-    const late = Math.max(0, -this.left0), pay = payFor({ late, blacha: this.blacha });
-    this.log('wygrana', String(Math.round(JOB.limit - this.left0)));
+    this.controllers.resetInput();
+    this.log('wygrana', `${job.id} ${Math.round(job.limit - this.left0)}`);
     this.sounds.reload();
-    await new Promise((r) => setTimeout(r, 900));
+    await new Promise((r) => setTimeout(r, wait));
     this.cover(true);
-    const end = late > 0 ? 'r_wygrana_pozno' : this.blacha < 35 ? 'r_wygrana_zlom' : 'r_wygrana';
     this.voices.say(end, { silent: true });
-    await this.hud.end({ won: true, head: 'Trzy minuty', line: LINES[end][1], rows: [['Wypłata', `${pay} zł`], ...this.rows()] });
+    const d = this.debt.won(this.n, pay), more = this.n + 1 < JOBS.length;
+    const go = await this.hud.end({ won: true, head: job.name, line: LINES[end][1], rows: [['Wypłata', zl(pay)], ['Dług', `${zl(d.was)} → ${zl(d.now)}`], ...rows],
+      next: more ? 'Następne zlecenie' : 'Jeszcze raz', again: more ? 'Jeszcze raz' : '', menu: 'Zlecenia', note: more ? '' : 'Na dziś tyle. Rysiek zadzwoni.' });
+    const on = more && go === 'next';
+    if (on) this.n++;
+    this.again(go !== 'menu', !on);
+  }
+
+  // From the end of one to the start of the next: straight into it, or by way of the title and the choice of jobs
+  again(straight, told) {
+    if (!straight) this.n = Math.min(this.debt.next, JOBS.length - 1);
     this.reset();
-    this.begin(false);
+    this.begin(straight ? { title: false, told } : {});
   }
 
   rows() {
-    const r = [['Czas jazdy', clock(JOB.limit - this.left0)], ['Blacha', `${Math.round(this.blacha)}%`], ['Wystrzelone', String(this.shots)]];
+    const r = [['Czas jazdy', clock(this.job.limit - this.left0)], ['Blacha', `${Math.round(this.prize ? this.prizeBlacha : this.blacha)}%`], ['Wystrzelone', String(this.shots)]];
     if (this.stolen) r.push(['Cudze auta', String(this.stolen)]);
     if (this.played > 5 && this.frames) r.push(['Klatki', `${Math.min(60, Math.round(this.frames / this.played))} kl./s`]);
     if (this.hitPeople) r.push(['Ludzie na masce', String(this.hitPeople)]);
@@ -638,54 +711,24 @@ class Gang {
   once(key, f) { if (!this.said.has(key)) { this.said.add(key); f(); } }
 
   story(dt) {
-    const me = this.me, d = Math.hypot(me.position.x - JOB.drop.x, me.position.z - JOB.drop.z);
-    this.away = d;
+    const me = this.me, goal = this.job.goal;
+    this.away = Math.hypot(me.position.x - goal.x, me.position.z - goal.z);
     this.wayAt -= dt;
     if (this.wayAt <= 0 && (this.stage === 'drive' || this.stage === 'shake')) {
       this.wayAt = 0.9;
-      const r = findRoute(me.position.x, me.position.z, JOB.drop.x, JOB.drop.z);
+      const r = findRoute(me.position.x, me.position.z, goal.x, goal.z, { against: this.inCar ? 3 : 1 });
       this.way = r;
       if (r) this.pilot.follow(r.pts);
       this.wayAll ??= r?.length || 1700;
     }
-    if (this.stage === 'drive') {
-      this.left0 -= dt;
-      const done = this.wayAll ? 1 - (this.way?.length ?? this.wayAll) / this.wayAll : 0;
-      if (done > JOB.patrolAt) this.once('patrol', () => {
-        this.heat.raise(46);
-        this.spawnPatrol(true);
-        this.voices.say('r_ogon');
-        this.log('patrol');
-      });
-      if (done > 0.72) this.once('close', () => this.voices.say('r_blisko'));
-      if (done > 0.5) this.once('middle', () => this.voices.say('r_polowa'));
-      if (this.left0 < 60) this.once('minute', () => this.voices.say('r_minuta'));
-      if (this.left0 < 30) this.once('half', () => this.voices.say('r_pol_minuty'));
-      if (this.left0 < 11) this.once('ten', () => this.voices.say('r_dziesiec'));
-      if (this.left0 < 0) this.once('late', () => { this.voices.say('r_po_czasie'); this.log('spoznienie'); });
-      if (this.left0 < -90) return void this.fail('Po czasie.', 'r_koniec_czas', 'czas');
-      if (d < 26) {
-        if (this.heat.wanted) { this.stage = 'shake'; this.voices.say('r_bez_pal'); this.log('z_ogonem'); }
-        else this.arrive();
-      }
-    } else if (this.stage === 'shake') {
-      if (!this.heat.wanted) { this.once('clean', () => this.voices.say('r_czysto')); if (d < 26) this.arrive(); }
-    } else if (this.stage === 'talk') {
-      const boss = this.people.list.find((g) => g.active && g.boss && !g.dead);
-      if (boss) for (const g of this.people.guns) g.heading = Math.atan2(me.position.x - g.x, me.position.z - g.z);
-      if (boss && !this.inCar && Math.hypot(me.position.x - boss.x, me.position.z - boss.z) < 7) {
-        this.once('boss', () => { this.voices.say('o_kasy_nie_ma', { distance: 2 }); this.fightAt = this.voices.length('o_kasy_nie_ma') + 0.2; });
-      }
-      if (this.fightAt > 0) { this.fightAt -= dt; if (this.fightAt <= 0) this.startFight(); }
-    } else if (this.stage === 'loot') {
-      if (!this.inCar && Math.hypot(me.position.x - this.bag.position.x, me.position.z - this.bag.position.z) < 1.7) { this.bag.position.y = -50; this.win(); }
-    }
+    if (this.stage === 'drive') this.left0 -= dt;
+    if (this.stage !== 'over') this.job.story(this, dt);
   }
 
   // The voices that follow from how things stand: the co-driver, the police radio, shouts in a fight
   talk(dt, law) {
     const v = this.voices, me = this.me;
-    if (this.inCar && this.way && (this.stage === 'drive' || (this.stage === 'shake' && !this.heat.wanted))) {
+    if ((this.prize ? this.inPrize : this.inCar) && this.way && (this.stage === 'drive' || (this.stage === 'shake' && !this.heat.wanted))) {
       const turn = this.pilot.update(dt, me.position.x, me.position.z, me.heading, me.speed);
       if (turn) v.say({ left: 'r_lewo', 'left-now': 'r_lewo_teraz', right: 'r_prawo', 'right-now': 'r_prawo_teraz', back: 'r_zawroc' }[turn], { silent: turn !== 'back' });
     }
@@ -735,19 +778,7 @@ class Gang {
     return o;
   }
 
-  task() {
-    const go = { x: JOB.drop.x, z: JOB.drop.z };
-    switch (this.stage) {
-      case 'getin': return { text: this.touch.available ? 'Wsiądź do auta' : 'Wsiądź do auta (F)', ...this.car.position };
-      case 'drive': return !this.inCar ? { text: this.blacha > 0 ? 'Wracaj do auta' : 'Znajdź inne auto', x: this.blacha > 0 ? this.car.position.x : null, z: this.car.position.z }
-        : this.blacha <= 0 ? { text: 'Wysiądź i znajdź inne auto', x: null } : { text: 'Zawieź paczkę na Młociny', ...go, far: true };
-      case 'shake': return this.heat.wanted ? { text: 'Zgub pały', x: null } : { text: 'Wróć z paczką', ...go, far: true };
-      case 'talk': return { text: this.inCar ? 'Wysiądź i oddaj paczkę' : 'Oddaj paczkę', ...go };
-      case 'fight': return { text: `Zostało ich: ${this.people.guns.length}`, x: null };
-      case 'loot': return { text: this.inCar ? 'Wysiądź i zabierz kasę' : 'Zabierz kasę', x: this.bag.position.x, z: this.bag.position.z };
-      default: return { text: '', x: null };
-    }
-  }
+  task() { return this.job.task(this); }
 
   // ------------------------------------------------------------------ every frame
   update(dt, elapsed) {
@@ -797,6 +828,7 @@ class Gang {
     // cars left behind stand in the way of the traffic, of the car, of the people and of a bullet; a shoved one slides
     const hull = this.car.hull || HULL;
     if (!this.inCar) this.solid(this.car.position.x, this.car.position.z, this.car.heading, hull, null, this.car);
+    if (this.stand) this.solid(this.stand.x, this.stand.z, this.stand.yaw, HULL);
     for (const l of this.left) { this.leftStep(l, dt); this.solid(l.x, l.z, l.yaw, l.hull || HULL, l); }
     for (const p of this.patrols.active) if (p.down) this.solid(p.position.x, p.position.z, p.heading, HULL, null, p);
 
@@ -837,7 +869,7 @@ class Gang {
 
   show(dt, law) {
     const me = this.me, t = this.task(), over = this.stage === 'over', lift = this.markers.car;
-    if (t.x == null && lift && !this.inCar && this.blacha <= 0) { t.x = lift.x; t.z = lift.z; t.pinned = true; } // the nearest car: it has its own arrow
+    if (t.x == null && lift && !this.prize && !this.inCar && this.blacha <= 0) { t.x = lift.x; t.z = lift.z; t.pinned = true; } // the nearest car: it has its own arrow
     let turn = null, dist = '';
     if (t.x != null && !over) {
       let tx = t.x, tz = t.z;
@@ -868,7 +900,7 @@ class Gang {
     this.doorNow = door;
     // the marks of the situation: pins, pointers, the stage in a word, the arrest ring, the reload ring, the next turn
     this.markers.update(dt, this, law, t, door, this.reload > 0 ? 1 - this.reload / GUN.reload : -1);
-    const timed = ['drive'].includes(this.stage) || (over && this.left0 < JOB.limit);
+    const timed = ['drive'].includes(this.stage) || (over && this.left0 < this.job.limit);
     this.hud.update(dt, {
       blacha: this.blacha, paly: this.heat.value, skora: this.skora, onFoot: !this.inCar, hunted: this.heat.wanted > 0 && !over, eye: this.markers.eye,
       time: timed ? (this.left0 >= 0 ? clock(Math.ceil(this.left0)) : `+${clock(-this.left0)}`) : '', late: this.left0 < 0,

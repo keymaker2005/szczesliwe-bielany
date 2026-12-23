@@ -20,9 +20,9 @@ test('every line has a recording made from exactly its text, and no recording is
   assert.deepEqual(fs.readdirSync(dir).filter((f) => f.endsWith('.mp4')).map((f) => f.slice(0, -4)).sort(), Object.keys(LINES).sort());
 });
 
-test('index.js only says lines that exist', () => {
-  const src = fs.readFileSync(new URL('../js/gang/index.js', import.meta.url), 'utf8');
-  const keys = [...src.matchAll(/'([rbpogkf]_[a-z0-9_]+)'/g)].map((m) => m[1]);
+test('the game only says lines that exist, and says every one of them', () => {
+  const src = ['index', 'jobs'].map((f) => fs.readFileSync(new URL(`../js/gang/${f}.js`, import.meta.url), 'utf8')).join('\n');
+  const keys = [...src.matchAll(/'([rbpogkfcws]_[a-z0-9_]+)'/g)].map((m) => m[1]);
   assert.ok(keys.length > 40);
   for (const k of keys) assert.ok(LINES[k], k);
   for (const k of Object.keys(LINES)) if (!['r_prosto'].includes(k)) assert.ok(keys.includes(k), `${k} is never said`);

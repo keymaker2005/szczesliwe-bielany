@@ -45,3 +45,11 @@ test('GPS route: the car keeps to one-way streets, on foot they run both ways', 
   assert.ok(walk.length < Math.hypot(x1 - x0, z1 - z0) * 1.3);
   assert.ok(!drive || drive.length > walk.length * 1.5, 'the car goes round');
 });
+
+test('against: the way round a one-way street, unless it is out of all proportion', async () => {
+  const { JOB2 } = await import('../js/gang/rules.js');
+  const go = (o) => findRoute(JOB2.car.x, JOB2.car.z, JOB2.garage.x, JOB2.garage.z, o).length;
+  const free = go({}), law = go({ oneWay: true }), a = go({ against: 3 });
+  assert.ok(law > free + 20, 'the shortest way there runs against the traffic');
+  assert.ok(Math.abs(a - law) < 5, `${a} against ${law}`);
+});

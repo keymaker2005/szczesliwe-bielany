@@ -11,6 +11,7 @@ import { BUILDINGS, ISLAND_BOUNDS, blockAt, buildingAt } from '../city-config.js
 import { groundY } from '../terrain.js';
 import { noise2D } from '../tsl-materials.js';
 import { createKanciak } from './car-model.js';
+import { kept } from './rules.js';
 
 const CURB = ISLAND_BOUNDS.sidewalkHeight;
 // repeatable 0..1 from a number or a place
@@ -139,7 +140,7 @@ function buildDressing(scene, { network, colliders, low = false }) {
   paint.side = both.side = THREE.DoubleSide; // the panels are single sheets
   const shells = new Batch('Dressing parked paint', mergeGeometries(shell, false), paint, { seen: 380 }), rests = new Batch('Dressing parked rest', mergeGeometries(rest, false), both, { cast: false, seen: 210 });
 
-  const free = (x, z) => blockAt(x, z) && !buildingAt(x, z);
+  const free = (x, z) => blockAt(x, z) && !buildingAt(x, z) && !kept(x, z);
 
   // --- along the streets
   let e0 = 0;

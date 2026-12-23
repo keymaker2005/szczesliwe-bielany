@@ -8,7 +8,7 @@
 
 import { GEO } from './bielany-geodata.js';
 import { GANG, LOW, SAVER } from './quality.js';
-import { JOB } from './gang/rules.js';
+import { JOB, JOB2 } from './gang/rules.js';
 
 const MARGIN = SAVER ? 550 : LOW ? 800 : 1400; // m round the box of the route; the haze leaves about a third of a house at 800 m
 
@@ -105,10 +105,10 @@ function cutWorld(geo, b) {
 }
 
 if (GANG) {
-  const a = JOB.start, d = JOB.drop, all = GEO.frame.bounds;
+  const all = GEO.frame.bounds, at = [JOB.start, JOB.drop, JOB2.start, JOB2.car, JOB2.garage], xs = at.map((p) => p.x), zs = at.map((p) => p.z);
   cutWorld(GEO, {
-    minX: Math.max(all.minX, Math.min(a.x, d.x) - MARGIN), maxX: Math.min(all.maxX, Math.max(a.x, d.x) + MARGIN),
-    minZ: Math.max(all.minZ, Math.min(a.z, d.z) - MARGIN), maxZ: Math.min(all.maxZ, Math.max(a.z, d.z) + MARGIN),
+    minX: Math.max(all.minX, Math.min(...xs) - MARGIN), maxX: Math.min(all.maxX, Math.max(...xs) + MARGIN),
+    minZ: Math.max(all.minZ, Math.min(...zs) - MARGIN), maxZ: Math.min(all.maxZ, Math.max(...zs) + MARGIN),
   });
 }
 

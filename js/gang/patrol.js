@@ -56,6 +56,8 @@ class Patrols {
     this.lampColours = [on, off];
     this.wanted = 0;
     this.hold = 0;
+    this.catchHold = CATCH.hold;
+    this.tune = TUNE_COP;
   }
 
   get active() { return this.list.filter((p) => p.active); }
@@ -118,6 +120,8 @@ class Patrols {
   }
 
   // Where they last saw you, and then somewhere near it: out of sight they search instead of knowing
+  // What a job asks of them: how long they need to arrest, how fast they go
+  terms({ hold = CATCH.hold, copTop = TUNE_COP.top } = {}) { this.catchHold = hold; this.tune = { ...TUNE_COP, top: copTop }; }
   tip(position) { this.known = { x: position.x, z: position.z }; }
   lookAround() {
     const a = Math.random() * Math.PI * 2, d = 50 + Math.random() * 70;
@@ -215,7 +219,7 @@ class Patrols {
           input.steer = clamp(err * 2.1, -1, 1);
           const pspeed = Math.hypot(player.wx, player.wz);
           let want = to.direct ? pspeed + (d > 14 ? 8 : 3.5) : 24;
-          want = Math.min(want, 29 - Math.min(22, Math.abs(err) * 21));
+          want = Math.min(want, this.tune.top - Math.min(22, Math.abs(err) * 21));
           if (player.onFoot && d < 13) want = 0;
           if (to.direct && pspeed < 3 && d < 7) want = 0;
           input.throttle = clamp((want - p.speed) * 0.5, -1, 1);
@@ -226,7 +230,7 @@ class Patrols {
           if (p.stuck > 1.1) { p.back = 1.15; p.stuck = 0; }
           if (p.back > 0) { p.back -= dt; input.throttle = -1; input.steer *= -1; input.hand = false; }
         } else input.throttle = clamp((10 - p.speed) * 0.3, -1, 1);
-        drive(p, input, dt, TUNE_COP);
+        drive(p, input, dt, this.tune);
       }
       this.walls(p, dt);
       // the traffic gives way: shunted aside
@@ -258,7 +262,7 @@ class Patrols {
     this.seen = seen;
     if (seen) this.tip(player.position);
     this.hold = near ? this.hold + dt : Math.max(0, this.hold - dt * 1.6);
-    return { seen, caught: this.hold > CATCH.hold, holding: this.hold / CATCH.hold };
+    return { seen, caught: this.hold > this.catchHold, holding: this.hold / this.catchHold };
   }
 
   place(p, dt) {

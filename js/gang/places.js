@@ -13,7 +13,7 @@ import { BUILDINGS, ISLAND_BOUNDS, SIDEWALKS, blockAt, buildingAt, nearestRoads 
 import { groundY } from '../terrain.js';
 import { noise2D } from '../tsl-materials.js';
 import { findRoute } from '../gps-route.js';
-import { JOB } from './rules.js';
+import { JOB, JOB2, kept } from './rules.js';
 import { Batch, piece, block, tube, rnd } from './dressing.js';
 
 const CURB = ISLAND_BOUNDS.sidewalkHeight;
@@ -112,6 +112,10 @@ const MODELS = {
   smiec: () => [block(0.1, 0.1, 0.17, 0, 0.05, 0, 0x9a3a30), piece(new THREE.CylinderGeometry(0.035, 0.035, 0.26, 6).rotateX(Math.PI / 2).translate(0.5, 0.04, 0.3), 0x2f5a35), block(0.42, 0.015, 0.3, -0.45, 0.01, 0.35, 0xb9b4a2), block(0.22, 0.09, 0.2, 0.25, 0.045, -0.5, 0xc8c3b4), block(0.14, 0.02, 0.2, -0.3, 0.01, -0.4, 0x3a5a8a)],
   slup: () => [tube(0.09, 0.15, 8.2, 0, 0, 0, 0x7f7a6e, 6), block(1.7, 0.1, 0.1, 0, 7.6, 0, 0x4d4a44), ...[-0.75, 0, 0.75].map((x) => tube(0.035, 0.035, 0.14, x, 7.65, 0, 0xb5b0a0, 5)), block(0.34, 0.5, 0.24, 0, 5.6, 0.2, 0x5a5d5a)],
   drut: () => [-0.75, 0, 0.75].map((x) => block(0.035, 0.035, 1, x, 0, 0, 0x1d1e1f)), // a metre of three wires, stretched between two poles
+  // the garages of the second job: three in a row, the middle one open
+  brama: () => [block(9.35, 2.4, 0.15, 0, 1.2, -2.72, 0x7c7468), ...[-4.6, -1.55, 1.55, 4.6].map((x) => block(0.15, 2.4, 5.5, x, 1.2, 0, 0x7c7468)), block(9.7, 0.14, 5.9, 0, 2.47, 0, 0x4b4a48),
+    block(2.9, 2.05, 0.08, -3.07, 1.02, 2.7, 0x5d3b2c), block(2.9, 2.05, 0.08, 3.07, 1.02, 2.7, 0x3b463d), ...[-3.07, 0, 3.07].map((x) => block(3.0, 0.36, 0.1, x, 2.24, 2.7, 0x6b645a)), block(0.3, 0.05, 0.06, -2.9, 1.0, 2.78, 0x9a9a92), block(0.3, 0.05, 0.06, 2.9, 1.0, 2.78, 0x9a9a92),
+    block(0.08, 2.05, 1.45, -1.66, 1.02, 3.42, 0x4a5a6a), block(0.08, 2.05, 1.45, 1.66, 1.02, 3.42, 0x4a5a6a), block(2.9, 0.02, 5.3, 0, 0.02, 0, 0x2a2927), block(2.4, 0.9, 0.4, 0, 0.45, -2.4, 0x4a3b30), block(0.9, 0.35, 0.3, -0.6, 1.05, -2.4, 0x9a3a30), block(1.1, 0.06, 0.16, 0, 2.3, 0.4, 0xfff2c8), block(3.4, 0.03, 4.2, 0, 0.03, 5.2, 0x4b4a47)],
   // balconies: washing on a line, and junk
   laundry: () => [block(2.0, 0.012, 0.012, 0, 1.6, 0.4, 0x888), tube(0.012, 0.012, 1.65, -1.0, 0, 0.4, 0x777, 4), tube(0.012, 0.012, 1.65, 1.0, 0, 0.4, 0x777, 4),
     ...[[-0.7, 0x9a3a30, 0.6], [-0.25, 0xcfc9b6, 0.7], [0.2, 0x3a5a8a, 0.55], [0.62, 0x6a7a3a, 0.65]].map(([x, hex, h]) => block(0.34, h, 0.02, x, 1.58 - h / 2, 0.4, hex)), block(0.1, 0.4, 0.02, 0.9, 1.35, 0.4, 0xd8d3c4)], // above the parapet, or nobody sees it
@@ -121,6 +125,7 @@ const MODELS = {
 };
 
 const SEEN = {
+  brama: { seen: 320 },
   slupek: { seen: 130, cast: false }, plotek: { seen: 150, cast: false }, krzak: { seen: 230 }, chwast: { seen: 75, cast: false }, smiec: { seen: 65, cast: false }, slup: { seen: 420 }, drut: { seen: 260, cast: false },
   entrance: { seen: 190, cast: false }, pavilion: { seen: 360 }, kiosk: { seen: 300 }, shelter: { seen: 260 }, billboard: { seen: 520 }, adpost: { seen: 220, cast: false },
   hedge: { seen: 170, cast: false }, panel: { seen: 200, cast: false }, play: { seen: 220, cast: false }, court: { seen: 300, cast: false },
@@ -180,14 +185,14 @@ function pavement() {
 function routeHeat() {
   const hot = new Map();
   const mark = (x, z, r) => { for (let ix = Math.floor((x - r) / 32); ix <= Math.floor((x + r) / 32); ix++) for (let iz = Math.floor((z - r) / 32); iz <= Math.floor((z + r) / 32); iz++) hot.set(ix * 100000 + iz, 1); };
-  try {
-    const q = findRoute(JOB.start.x, JOB.start.z, JOB.drop.x, JOB.drop.z)?.pts || [];
+  for (const [from, to] of [[JOB.start, JOB.drop], [JOB2.car, JOB2.garage]]) try {
+    const q = findRoute(from.x, from.z, to.x, to.z)?.pts || [];
     for (let i = 0; i + 3 < q.length; i += 2) {
       const l = Math.hypot(q[i + 2] - q[i], q[i + 3] - q[i + 1]), n = Math.max(1, Math.ceil(l / 20));
       for (let k = 0; k <= n; k++) mark(q[i] + ((q[i + 2] - q[i]) * k) / n, q[i + 1] + ((q[i + 3] - q[i + 1]) * k) / n, 45);
     }
   } catch { /* no route, no bonus */ }
-  mark(JOB.drop.x, JOB.drop.z, 95);
+  mark(JOB.drop.x, JOB.drop.z, 95); mark(JOB2.car.x, JOB2.car.z, 80); mark(JOB2.garage.x, JOB2.garage.z, 60);
   return (x, z) => (hot.has(Math.floor(x / 32) * 100000 + Math.floor(z / 32)) ? 1.8 : 1);
 }
 
@@ -227,6 +232,7 @@ function buildPlaces(scene, { network, colliders, parked = [], low = false }) {
   // boulevards belong to no kerb island, so they are checked against the roads)
   const lawn = new Map();
   const free = (x, z) => {
+    if (kept(x, z)) return false;
     if (buildingAt(x, z)) return false;
     if (blockAt(x, z)) return true;
     const k = Math.round(x) * 100003 + Math.round(z);
@@ -264,6 +270,14 @@ function buildPlaces(scene, { network, colliders, parked = [], low = false }) {
   const taken = new Set(); // 14 m cells with something in them, for the second pass over the thick places
   const cellOf = (x, z) => Math.floor(x / 14) * 100000 + Math.floor(z / 14);
   const put = (k, x, z, yaw, o = {}) => { batch[k].put(x, yAt(x, z), z, yaw, o); count(k); taken.add(cellOf(x, z)); };
+
+  // --- the jobs' own
+  {
+    const g = JOB2.garage;
+    put('brama', g.x, g.z, g.heading);
+    for (const xc of [-3.07, 3.07]) solid(g.x, g.z, g.heading, 1.6, 2.78, 0, 2.5, 'garage', { xc });
+    solid(g.x, g.z, g.heading, 1.5, 0.35, -2.45, 2.5, 'garage');
+  }
 
   // --- along the streets
   let e0 = 0;
@@ -410,7 +424,7 @@ function buildPlaces(scene, { network, colliders, parked = [], low = false }) {
       if (side < 0 && W && [0, 1, -1, 100003, -100003].some((q) => lined.has(key + q))) W = 0;
       if (W && side > 0) lined.add(key);
       // posts at the kerb, in runs, where nobody has parked
-      if (posts > 0) { posts--; const [x, z] = at(s, e.half + 0.42); if (W && !byCar(x, z) && roadClear(x, z, 0.1)) { put('slupek', x, z, 0); solid(x, z, 0, 0.07, 0.07, 0, 0.95, 'post', { soft: true, prop: 'slupek' }); } if (!posts) gap = 7 + rnd(s, e0) * (main ? 22 : 60); }
+      if (posts > 0) { posts--; const [x, z] = at(s, e.half + 0.42); if (W && !byCar(x, z) && !kept(x, z) && roadClear(x, z, 0.1)) { put('slupek', x, z, 0); solid(x, z, 0, 0.07, 0.07, 0, 0.95, 'post', { soft: true, prop: 'slupek' }); } if (!posts) gap = 7 + rnd(s, e0) * (main ? 22 : 60); }
       else if ((gap -= 2.4) <= 0) posts = 4 + Math.floor(rnd(e0, s + 1) * 9);
       if (!W) { if (wires) pole = null; continue; }
       // the low fence between the paving and the lawn

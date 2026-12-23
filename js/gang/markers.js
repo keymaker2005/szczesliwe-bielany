@@ -299,13 +299,14 @@ function createMarkers({ hud, surfaceY = null, camera }) {
     nCand = 0;
     if (!over) {
       if (foot) {
-        if (now - carsAt > 0.25) { carsAt = now; car = g.blacha <= 0 && g.stage !== 'fight' ? copy(g.carNear(60)) : null; }
+        if (now - carsAt > 0.25) { carsAt = now; car = g.blacha <= 0 && !g.prize && g.stage !== 'fight' ? copy(g.carNear(60)) : null; }
       }
       curDoor = door;
-      if (foot && g.blacha > 0 && (g.stage === 'getin' || g.stage === 'drive' || g.stage === 'shake')) {
-        const c = g.car.position;
+      // the car to get into: yours, or the one the job is about while you are not in it
+      if ((g.prize ? !g.inPrize : foot && g.blacha > 0) && (g.stage === 'getin' || g.stage === 'drive' || g.stage === 'shake')) {
+        const c = g.job.target(g);
         add('car', c.x, c.y + 2.5, c.z, 85, false, false, doorKey(c.x, c.z));
-      } else if (foot && g.blacha <= 0 && g.stage !== 'talk' && g.stage !== 'fight' && g.stage !== 'loot') {
+      } else if (foot && g.blacha <= 0 && !g.prize && g.stage !== 'talk' && g.stage !== 'fight' && g.stage !== 'loot') {
         if (car) add('car', car.x, (surfaceY ? surfaceY(car.x, car.z) : 0) + 2.4, car.z, 80, false, false, doorKey(car.x, car.z));
       } else if (!foot && door && g.blacha <= 0) add('car', g.car.position.x, g.car.position.y + 2.5, g.car.position.z, 85, false, false, true);
       else if (!foot && door && (g.stage === 'talk' || g.stage === 'loot')) add('car', g.car.position.x, g.car.position.y + 2.5, g.car.position.z, 85, false, false, true);
@@ -394,7 +395,7 @@ function createMarkers({ hud, surfaceY = null, camera }) {
     api.bend = next && next.distance < 400 ? (next.side > 0 ? 'l' : next.side < 0 ? 'r' : 'u') : '';
     api.bendAt = next ? next.distance : 0;
     // the buttons of a phone light up for what is worth pressing now
-    hud.hint('door', !!door && !!(g.stage === 'getin' || g.blacha <= 0 || g.stage === 'talk' || g.stage === 'loot' || foot));
+    hud.hint('door', !!door && !(g.prize && foot && door.kind !== 'zlecenie' && !g.prizeLeft) && !!(g.stage === 'getin' || g.blacha <= 0 || g.stage === 'talk' || g.stage === 'loot' || foot));
     hud.hint('fire', !!g.target && !over && g.stage !== 'talk');
   }
 
@@ -405,7 +406,7 @@ function createMarkers({ hud, surfaceY = null, camera }) {
       for (const p of g.patrols.list) if (p.active && !p.down) put('cop', p.position.x, p.position.z, p.heading, SEEN_RANGE, p.seen);
       for (const q of g.people.list) if (q.active && !q.dead && q.kind === 'gun' && (q.fight || Math.hypot(q.x - g.me.position.x, q.z - g.me.position.z) < 160)) put(q.boss ? 'boss' : 'gun', q.x, q.z, 0, 0, q.fight && q.seen);
       if (g.stage === 'loot' && g.bag.position.y > -10) put('bag', g.bag.position.x, g.bag.position.z);
-      if (!g.inCar && g.blacha <= 0) { if (car) put('car', car.x, car.z); }
+      if (g.prize) { if (!g.inPrize) { const c = g.prizeAt(); put('car', c.x, c.z); } } else if (!g.inCar && g.blacha <= 0) { if (car) put('car', car.x, car.z); }
       else if (!g.inCar && g.stage !== 'fight') put('car', g.car.position.x, g.car.position.z);
     }
     dots.length = dn;

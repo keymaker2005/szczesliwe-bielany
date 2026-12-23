@@ -196,3 +196,22 @@ test('a patrol and the player drive on the same rules: the car hits a trunk and 
   }
   assert.equal(knocks, 1);
 });
+
+test('hemmed in: a lamp the car leans on with its engine gives way in a moment, one it only touches does not', () => {
+  const lamp = () => ({ ...box(0, 4.2, 0.12, 0.12), soft: true, kind: 'pole' }); // two metres ahead of the nose of a car at the origin: no run-up
+  const push = lamp(), a = world([push]), c = car({ position: { x: 0, y: 0, z: 1.8 }, heading: 0, pushing: true });
+  run(a, c, { throttle: 1 }, 2); assert.ok(push.maxY > 1e5, 'it gave way'); assert.ok(c.position.z > 3);
+  const rest = lamp(), b = world([rest]), d = car({ position: { x: 0, y: 0, z: 1.8 }, heading: 0 });
+  run(b, d, {}, 2); assert.ok(rest.maxY < 1e5, 'it stands');
+});
+
+test('brushes far apart in time do not add up to a lean', () => {
+  const post = { ...box(0, 4.2, 0.12, 0.12), soft: true, kind: 'pole' };
+  const so = world([post]);
+  for (let i = 0; i < 6; i++) {
+    const c = car({ position: { x: 0, y: 0, z: 1.8 }, heading: 0, pushing: true });
+    run(so, c, { throttle: 1 }, 0.2); // up against it, then away for a second
+    assert.ok(post.maxY < 1e5, `it stands after brush ${i + 1}`);
+    run(so, car({ position: { x: 40, y: 0, z: 40 } }), {}, 1);
+  }
+});

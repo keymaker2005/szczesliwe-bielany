@@ -7,7 +7,7 @@
 
 const SPEAKERS = {
   rysiek: { name: 'Rysiek', line: 'phone' }, bohater: { name: '', line: 'self' }, radio: { name: 'Radio', line: 'radio' },
-  odbiorca: { name: 'Odbiorca', line: 'street' }, bandyta1: { name: '', line: 'street' }, bandyta2: { name: '', line: 'street' },
+  odbiorca: { name: 'Odbiorca', line: 'street' }, wlasciciel: { name: 'Właściciel', line: 'street' }, paser: { name: 'Garaż', line: 'street' }, bandyta1: { name: '', line: 'street' }, bandyta2: { name: '', line: 'street' },
   kierowca: { name: '', line: 'street' }, kierowczyni: { name: '', line: 'street' }, przechodzien: { name: '', line: 'street' }, przechodnia: { name: '', line: 'street' },
 };
 // key: [speaker, text, weight (3 cuts in, 2 waits its turn, 1 only into silence), s before it may be said again]
@@ -30,6 +30,17 @@ const LINES = {
   r_wygrana: ['rysiek', 'Dojechało. Dziś jesz.', 3], r_wygrana_zlom: ['rysiek', 'Dojechało. Auto na złom, ty jeszcze nie.', 3],
   r_wygrana_pozno: ['rysiek', 'Dojechało, ale po czasie. Policzyłem to sobie.', 3],
   r_koniec_czas: ['rysiek', 'Za późno. Oddałem robotę komuś, kto ma zegarek.', 3], r_koniec_pudlo: ['rysiek', 'Halo? Nie znam takiego nazwiska.', 3],
+  c_karta1: ['rysiek', 'Żyjesz? To pracujesz.', 3], c_karta2: ['rysiek', 'Na Wrzecionie stoi bordowe auto. Klient już je kupił. Właściciel jeszcze nie sprzedał.', 3],
+  c_karta3: ['rysiek', 'Odstawiasz do garażu na Barcickiej. Za każdą rysę płacisz ty.', 3], c_szukaj: ['rysiek', 'Bordowe, pod blokiem. Podejdź z buta i nie gap się w okna.', 3],
+  c_nie_to: ['rysiek', 'Nie to. Bordowe, kurwa. Bordowe.', 3, 6], c_mam: ['bohater', 'Mam. Stówa, że zaraz ktoś krzyknie.', 3],
+  c_obudzil: ['rysiek', 'Obudziłeś pół Wrzeciona. Jedź, zanim się zjadą.', 2], c_ogon: ['rysiek', 'Masz pały na ogonie. Nie bij się z nimi, to nie twój lakier.', 3],
+  c_rysa1: ['rysiek', 'Słyszałem. Potrącam.', 2, 8], c_rysa2: ['rysiek', 'To ma być auto, nie puszka po piwie.', 2, 20], c_rysa3: ['rysiek', 'Jeszcze raz i klient tego nie weźmie.', 2, 30],
+  c_polowa: ['rysiek', 'Połowa drogi. Patrz w lusterka.', 1], c_wracaj: ['rysiek', 'Gdzie leziesz? Auto zostało.', 2, 20],
+  c_bez_pal: ['rysiek', 'Nie do garażu z ogonem. Zgub ich najpierw.', 3], c_czysto: ['rysiek', 'Czysto. Teraz do garażu.', 3], c_brama: ['rysiek', 'Środkowa brama. Powoli.', 3],
+  c_wygrana: ['rysiek', 'Jak z salonu. Nie przyzwyczajaj się.', 3], c_wygrana_rysy: ['rysiek', 'Dojechało. Resztę zje lakiernik.', 3],
+  c_koniec_zlom: ['rysiek', 'Tego nawet na części nie wezmą. Zostałeś z tym sam.', 3], c_koniec_czas: ['rysiek', 'Klient nie czekał. Auto kradzione, garaż zamknięty. Radź sobie.', 3],
+  w_moje: ['wlasciciel', 'Ej! To moje auto! Stój!', 3], w_znam: ['wlasciciel', 'Znam twoją mordę, gnoju!', 3], w_dzwonie: ['wlasciciel', 'Dzwonię na policję!', 3],
+  s_stop: ['paser', 'Dawaj, dawaj. Stop. Gaś światła.', 3],
   r_koniec_trup: ['rysiek', 'Halo? Halo? No trudno.', 3],
   b_czterech: ['bohater', 'Czterech. Na jedną paczkę.', 3], b_blacha: ['bohater', 'Blacha poszła. Dalej z buta.', 3], b_jeden_mniej: ['bohater', 'Jeden mniej.', 1, 6],
   b_lezal: ['bohater', 'Ktoś leżał. Nie patrzę.', 1, 8], b_zielone: ['bohater', 'Miał zielone. Było.', 1, 8], b_wycieraczki: ['bohater', 'Wycieraczki to rozmażą.', 1, 8],
@@ -81,6 +92,12 @@ class Voices {
     if (!c || !data) return;
     this.bytes.delete(key);
     try { this.buffers.set(key, await new Promise((ok, no) => c.decodeAudioData(data, ok, no))); } catch { this.buffers.set(key, null); }
+  }
+
+  // Resolves when these can be heard, or after `patience` ms: then they are only read
+  async ready(keys, patience) {
+    const until = performance.now() + patience;
+    while (this.ctx && performance.now() < until && !keys.every((k) => this.buffers.has(k))) await new Promise((r) => setTimeout(r, 60));
   }
 
   // The first scenes are heard, not read: resolves when their recordings can be played

@@ -233,6 +233,7 @@ function createSolids({ trees = [], poles = [], near = () => [], blockers = [], 
   function breakIt(c, nx, nz, vn) {
     if (!c.__y) c.__y = [c.minY ?? 0, c.maxY];
     broken.push(c);
+    c.__lean = 0;
     c.minY = c.maxY = 1e6;
     state.breaks++;
     if (typeof c.onBreak === 'function') c.onBreak(c, -nx, -nz, vn); // a thing that knows how to vanish or fall by itself
@@ -244,7 +245,7 @@ function createSolids({ trees = [], poles = [], near = () => [], blockers = [], 
     const hull = c.hull || HULL;
     const hx = hull.hx, hz = hull.hz;
     const along = Math.min(1, dt * 40);
-    let touched = false;
+    let touched = false, leaned = false;
     for (let pass = 0; pass < 3; pass++) {
       let any = false;
       const sin = Math.sin(c.heading), cos = Math.cos(c.heading);
@@ -265,7 +266,11 @@ function createSolids({ trees = [], poles = [], near = () => [], blockers = [], 
         if (soft) {
           // approach speed first: a light thing that is hit hard enough breaks, and slows the car a little
           const vn = -((sin * c.speed + (c.vx || 0)) * nx + (cos * c.speed + (c.vz || 0)) * nz);
-          const limit = BREAKS[b.kind] ?? 5;
+          // hemmed in there is no room for a run-up: what a car leans on with its engine for half a second gives way too
+          // (without a break: brushes minutes apart do not add up)
+          if (Math.abs(tr.t - (b.__leanAt ?? -9)) > 0.15) b.__lean = 0;
+          if (c.pushing && vn > 0 && !leaned) { b.__lean += dt; b.__leanAt = tr.t; leaned = true; }
+          const limit = b.__lean > 0.5 ? 0 : BREAKS[b.kind] ?? 5;
           if (vn >= limit) {
             const take = vn * (SOFTER[b.kind] ?? ABSORB);
             const s2 = Math.sin(c.heading), c2 = Math.cos(c.heading);

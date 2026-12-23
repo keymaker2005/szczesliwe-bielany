@@ -51,10 +51,35 @@ const JOB = {
   heat: 78, // as far as Pały go in this job: two patrols
 };
 
+// Somebody else's car: off Przy Agorze in Wrzeciono, to a row of garages in Barcicka, without a scratch
+const JOB2 = {
+  id: 'cudzy-woz', limit: 220,
+  start: { x: -731.4, z: -1190, heading: 2.391, foot: { x: -726.2, z: -1193.4, heading: 2.2 } }, // your own car and you, down the street
+  car: { x: -687.6, z: -1221.1, heading: -1.027, paint: 0x5e1420, plate: 'WX 7777' },
+  owner: { x: -687.4, z: -1209.2 },
+  garage: { x: -204, z: -202, heading: 0.928, r: 9 }, // the middle of the row and the way it faces
+  pay: 1000,
+  scrap: 35, // below this nobody buys it
+  wear: 0.55, ram: 0.5, // what a knock costs here next to the first job, and a ram of the police on top of that: a scratch is money, not the end
+  heat: 54, // one patrol at a time: this one is not to be fought
+  copTop: 24.5, // m/s, a little under your own on the throttle: on a straight they can be left behind
+  hold: 4.6, // s: nor rammed out of, so there is longer to get away from beside it
+};
+
 // The pay: a hundred off per started minute late, the rest for the car's state
 function payFor({ late = 0, blacha = 100 }) {
   const fine = Math.ceil(Math.max(0, late) / 60) * 100;
   return Math.max(0, JOB.pay - fine - Math.round((100 - blacha) * 2 / 10) * 10);
+}
+
+// Where the jobs put things of their own: nobody parks, plants or leaves anything there (dressing.js, places.js)
+const KEPT = [[JOB2.car.x, JOB2.car.z, 7], [JOB2.start.x, JOB2.start.z, 7], [JOB2.start.foot.x, JOB2.start.foot.z, 3], [JOB2.owner.x, JOB2.owner.z, 2.5], [JOB2.garage.x, JOB2.garage.z, 11], [JOB2.garage.x + 6, JOB2.garage.z + 5, 6]];
+const kept = (x, z) => KEPT.some(([kx, kz, r]) => Math.abs(x - kx) < r && Math.abs(z - kz) < r);
+
+// For the car of the second job: twelve for every hundredth of it that is gone
+function payForCar({ late = 0, blacha = 100 }) {
+  const fine = Math.ceil(Math.max(0, late) / 60) * 100;
+  return Math.max(0, JOB2.pay - fine - Math.round(((100 - blacha) * 12) / 10) * 10);
 }
 
 const clock = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
@@ -71,4 +96,4 @@ function makeRoom(active, x, z, d, gap) {
   return far && fd > d + gap ? far : null;
 }
 
-export { clamp, knockDamage, CRIMES, Heat, hitChance, JOB, payFor, clock, COOL_AFTER, wakeOrder, makeRoom };
+export { clamp, knockDamage, CRIMES, Heat, hitChance, JOB, JOB2, payFor, payForCar, kept, clock, COOL_AFTER, wakeOrder, makeRoom };

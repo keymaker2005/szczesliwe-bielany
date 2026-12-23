@@ -116,7 +116,8 @@ function createHud({ minimap }) {
       if (fps) { const f = (fpsEl ??= document.getElementById('hud-fps'))?.textContent; if (ch('fps', f)) fps.textContent = `${f} kl./s`; }
     },
     // full-screen texts; each resolves when the player goes on
-    title(touch, sound = null) {
+    // jobs: { debt, zl, jobs: names, n: the one to go on with }; gives back the number of the job chosen
+    title(touch, sound = null, story = null) {
       return new Promise((go) => {
         const b = el('button', 'g-go', 'Wsiadasz?');
         b.type = 'button';
@@ -128,10 +129,20 @@ function createHud({ minimap }) {
         ear.type = 'button'; ear.hidden = !sound;
         if (sound) { tell(); ear.addEventListener('click', () => { sound.set(!sound.on); tell(); }); }
         const go1 = el('div', 'g-start'); go1.append(b, ear);
-        cover.replaceChildren(el('h1', '', 'Szczęśliwe Bielany'), el('p', 'g-motto', 'Zbrodnia trzyma ludzi krótko.'), go1, keys,
-          el('p', 'g-fine', 'Wersja próbna 2.0, jedno zlecenie. Przemoc i brzydkie słowa, od 16 lat. Ludzie, gangi i zdarzenia są zmyślone.'));
+        // what is owed, and which job: the next one, or any other of those there are
+        const list = el('div', 'g-jobs'), owed = el('p', 'g-owed'); let n = story?.n ?? 0;
+        if (story) {
+          const say = () => { owed.textContent = `Dług u Ryśka: ${story.zl(story.debt.owed)}`; };
+          say(); list.setAttribute('role', 'group'); list.setAttribute('aria-label', 'Zlecenie');
+          const picks = story.jobs.map((name, i) => { const k = el('button', '', `${i + 1}. ${name}`); k.type = 'button'; k.addEventListener('click', () => { n = i; mark(); }); list.append(k); return k; });
+          const mark = () => picks.forEach((k, i) => k.setAttribute('aria-pressed', String(i === n)));
+          mark();
+          if (story.debt.begun) { const z = el('button', 'g-zero', 'Od zera'); z.type = 'button'; z.addEventListener('click', () => { story.debt.clear(); n = 0; mark(); say(); z.remove(); }); list.append(z); }
+        }
+        cover.replaceChildren(el('h1', '', 'Szczęśliwe Bielany'), el('p', 'g-motto', 'Zbrodnia trzyma ludzi krótko.'), ...(story ? [owed, list] : []), go1, keys,
+          el('p', 'g-fine', 'Wersja próbna 2.0, dwa zlecenia. Przemoc i brzydkie słowa, od 16 lat. Ludzie, gangi i zdarzenia są zmyślone.'));
         cover.className = 'g-cover on title';
-        b.addEventListener('click', () => { cover.className = 'g-cover'; go(); }, { once: true });
+        b.addEventListener('click', () => { cover.className = 'g-cover'; go(n); }, { once: true });
       });
     },
     // shown(i): the card is up (its voice starts); gives back how many seconds it stays by itself
@@ -154,15 +165,20 @@ function createHud({ minimap }) {
       }
       cover.className = 'g-cover';
     },
-    end({ won, head, line, rows }) {
+    // next: the button to go on with, again: a second one ('' for none), menu: back to the choice of jobs, note: a word under the numbers.
+    // Gives back 'next', 'again' or 'menu'
+    end({ won, head, line, rows, next, again = '', menu = '', note = '' }) {
       return new Promise((go) => {
-        const b = el('button', 'g-go', won ? 'Jeszcze raz' : 'Od nowa');
-        b.type = 'button';
-        const t = el('dl', 'g-rows');
+        const t = el('dl', 'g-rows'), row = el('div', 'g-start');
         for (const [k, v] of rows) t.append(el('dt', '', k), el('dd', '', v));
-        cover.replaceChildren(el('h2', won ? 'won' : 'lost', head), el('p', 'g-motto', line), t, b);
+        for (const [text, cls, what] of [[next, 'g-go', 'next'], [again, 'g-ear', 'again'], [menu, 'g-ear', 'menu']]) {
+          if (!text) continue;
+          const b = el('button', cls, text); b.type = 'button';
+          b.addEventListener('click', () => { cover.className = 'g-cover'; go(what); }, { once: true });
+          row.append(b);
+        }
+        cover.replaceChildren(el('h2', won ? 'won' : 'lost', head), el('p', 'g-motto', line), t, ...(note ? [el('p', 'g-keys', note)] : []), row);
         cover.className = 'g-cover on end';
-        b.addEventListener('click', () => { cover.className = 'g-cover'; go(); }, { once: true });
       });
     },
   };

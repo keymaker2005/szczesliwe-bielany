@@ -131,6 +131,10 @@ class People {
         this.walk(p, -dx, -dz, v2, dt);
         p.heading = Math.atan2(-dx, -dz);
         if (d > 90) { p.active = false; continue; }
+      } else if (p.kind === 'owner') { // after his car, as long as his breath lasts
+        p.heading = Math.atan2(dx, dz);
+        if (p.age < 13 && d > 2.2) this.walk(p, dx, dz, Math.min(5.8, 2 + p.age * 3), dt);
+        if (d > 140) { p.active = false; continue; }
       } else if (p.fight) {
         p.heading = Math.atan2(dx, dz);
         p.sideFor -= dt;

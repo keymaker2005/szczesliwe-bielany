@@ -84,19 +84,20 @@ const may = (l, forward, oneWay) => !oneWay || l.dir === 0 || (l.dir === 1) === 
 
 /**
  * Route from (x0, z0) to (x1, z1) along the streets; oneWay: keep to the one-way streets (the car).
+ * against: a street the wrong way is allowed but counts that many times its length (2.0: not head on into a queue, nor
+ * a long way round for a few metres).
  * Returns { pts: flat [x, z, ...] from the start to the end, length: m along the streets } or null.
  */
-function findRoute(x0, z0, x1, z1, { oneWay = false } = {}) {
+function findRoute(x0, z0, x1, z1, { oneWay = false, against = 1 } = {}) {
+  const cost1 = (l, forward) => (against === 1 || may(l, forward, true) ? 1 : against);
   const A = nearestOnStreet(x0, z0), B = nearestOnStreet(x1, z1);
   if (!A || !B) return null;
   const la = LINKS[A.i], lb = LINKS[B.i];
   const pts = [x0, z0];
   // both ends on one link, the way it may be driven: straight along it
-  if (A.i === B.i && may(la, B.s >= A.s, oneWay)) {
-    piece(la, A.s, B.s, pts);
-    pts.push(x1, z1);
-    return { pts, length: Math.abs(B.s - A.s) };
-  }
+  const direct = A.i === B.i && may(la, B.s >= A.s, oneWay) ? Math.abs(B.s - A.s) * cost1(la, B.s >= A.s) : Infinity;
+  const straight = () => { piece(la, A.s, B.s, pts); pts.push(x1, z1); return { pts, length: Math.abs(B.s - A.s) }; };
+  if (direct < Infinity && cost1(la, B.s >= A.s) === 1) return straight();
   // A* over the nodes; the start reaches the ends of its link, the goal is reached from the ends of its link
   const g = new Float64Array(N).fill(Infinity);
   const from = new Int32Array(N).fill(-2); // -1: from the start, else the index into OUT of the move taken
@@ -128,10 +129,10 @@ function findRoute(x0, z0, x1, z1, { oneWay = false } = {}) {
     }
     return top;
   };
-  if (may(la, true, oneWay)) { g[la.b] = la.len - A.s; from[la.b] = -1; push(la.b, g[la.b] + h(la.b)); }
-  if (may(la, false, oneWay) && A.s < g[la.a]) { g[la.a] = A.s; from[la.a] = -1; push(la.a, g[la.a] + h(la.a)); }
+  if (may(la, true, oneWay)) { g[la.b] = (la.len - A.s) * cost1(la, true); from[la.b] = -1; push(la.b, g[la.b] + h(la.b)); }
+  if (may(la, false, oneWay) && A.s * cost1(la, false) < g[la.a]) { g[la.a] = A.s * cost1(la, false); from[la.a] = -1; push(la.a, g[la.a] + h(la.a)); }
   // the goal through either end of its link
-  const endVia = (n) => (n === lb.a && may(lb, true, oneWay) ? B.s : n === lb.b && may(lb, false, oneWay) ? lb.len - B.s : Infinity);
+  const endVia = (n) => (n === lb.a && may(lb, true, oneWay) ? B.s * cost1(lb, true) : n === lb.b && may(lb, false, oneWay) ? (lb.len - B.s) * cost1(lb, false) : Infinity);
   let best = Infinity, bestNode = -1;
   while (heap.length) {
     const [f, n] = pop();
@@ -143,10 +144,11 @@ function findRoute(x0, z0, x1, z1, { oneWay = false } = {}) {
       const { i, forward } = OUT[n][m];
       const l = LINKS[i];
       if (!may(l, forward, oneWay)) continue;
-      const to = forward ? l.b : l.a, cost = g[n] + l.len;
+      const to = forward ? l.b : l.a, cost = g[n] + l.len * cost1(l, forward);
       if (cost < g[to]) { g[to] = cost; from[to] = m; via[to] = n; push(to, cost + h(to)); }
     }
   }
+  if (direct < Infinity && direct <= best) return straight();
   if (bestNode < 0) return null;
   // walk back: the nodes from the start's link to the goal's link
   const chain = [];
@@ -164,6 +166,10 @@ function findRoute(x0, z0, x1, z1, { oneWay = false } = {}) {
   }
   piece(lb, bestNode === lb.a ? 0 : lb.len, B.s, pts);
   pts.push(x1, z1);
+  if (against !== 1) { // the metres themselves, not what they counted for
+    best = 0;
+    for (let k = 2; k + 5 < pts.length; k += 2) best += Math.hypot(pts[k + 2] - pts[k], pts[k + 3] - pts[k + 1]);
+  }
   return { pts, length: best };
 }
 

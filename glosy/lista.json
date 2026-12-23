@@ -328,5 +328,125 @@
   "plik": "p_poscig4",
   "glos": "radio",
   "tekst": "Nie strzelać, kurwa, ludzie na ulicy!"
+ },
+ {
+  "plik": "c_karta1",
+  "glos": "rysiek",
+  "tekst": "Żyjesz? To pracujesz."
+ },
+ {
+  "plik": "c_karta2",
+  "glos": "rysiek",
+  "tekst": "Na Wrzecionie stoi bordowe auto. Klient już je kupił. Właściciel jeszcze nie sprzedał."
+ },
+ {
+  "plik": "c_karta3",
+  "glos": "rysiek",
+  "tekst": "Odstawiasz do garażu na Barcickiej. Za każdą rysę płacisz ty."
+ },
+ {
+  "plik": "c_szukaj",
+  "glos": "rysiek",
+  "tekst": "Bordowe, pod blokiem. Podejdź z buta i nie gap się w okna."
+ },
+ {
+  "plik": "c_nie_to",
+  "glos": "rysiek",
+  "tekst": "Nie to. Bordowe, kurwa. Bordowe."
+ },
+ {
+  "plik": "c_mam",
+  "glos": "bohater",
+  "tekst": "Mam. Stówa, że zaraz ktoś krzyknie."
+ },
+ {
+  "plik": "c_obudzil",
+  "glos": "rysiek",
+  "tekst": "Obudziłeś pół Wrzeciona. Jedź, zanim się zjadą."
+ },
+ {
+  "plik": "c_ogon",
+  "glos": "rysiek",
+  "tekst": "Masz pały na ogonie. Nie bij się z nimi, to nie twój lakier."
+ },
+ {
+  "plik": "c_rysa1",
+  "glos": "rysiek",
+  "tekst": "Słyszałem. Potrącam."
+ },
+ {
+  "plik": "c_rysa2",
+  "glos": "rysiek",
+  "tekst": "To ma być auto, nie puszka po piwie."
+ },
+ {
+  "plik": "c_rysa3",
+  "glos": "rysiek",
+  "tekst": "Jeszcze raz i klient tego nie weźmie."
+ },
+ {
+  "plik": "c_polowa",
+  "glos": "rysiek",
+  "tekst": "Połowa drogi. Patrz w lusterka."
+ },
+ {
+  "plik": "c_wracaj",
+  "glos": "rysiek",
+  "tekst": "Gdzie leziesz? Auto zostało."
+ },
+ {
+  "plik": "c_bez_pal",
+  "glos": "rysiek",
+  "tekst": "Nie do garażu z ogonem. Zgub ich najpierw."
+ },
+ {
+  "plik": "c_czysto",
+  "glos": "rysiek",
+  "tekst": "Czysto. Teraz do garażu."
+ },
+ {
+  "plik": "c_brama",
+  "glos": "rysiek",
+  "tekst": "Środkowa brama. Powoli."
+ },
+ {
+  "plik": "c_wygrana",
+  "glos": "rysiek",
+  "tekst": "Jak z salonu. Nie przyzwyczajaj się."
+ },
+ {
+  "plik": "c_wygrana_rysy",
+  "glos": "rysiek",
+  "tekst": "Dojechało. Resztę zje lakiernik."
+ },
+ {
+  "plik": "c_koniec_zlom",
+  "glos": "rysiek",
+  "tekst": "Tego nawet na części nie wezmą. Zostałeś z tym sam."
+ },
+ {
+  "plik": "c_koniec_czas",
+  "glos": "rysiek",
+  "tekst": "Klient nie czekał. Auto kradzione, garaż zamknięty. Radź sobie."
+ },
+ {
+  "plik": "w_moje",
+  "glos": "wlasciciel",
+  "tekst": "Ej! To moje auto! Stój!"
+ },
+ {
+  "plik": "w_znam",
+  "glos": "wlasciciel",
+  "tekst": "Znam twoją mordę, gnoju!"
+ },
+ {
+  "plik": "w_dzwonie",
+  "glos": "wlasciciel",
+  "tekst": "Dzwonię na policję!"
+ },
+ {
+  "plik": "s_stop",
+  "glos": "paser",
+  "tekst": "Dawaj, dawaj. Stop. Gaś światła."
  }
 ]
