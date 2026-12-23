@@ -10,8 +10,10 @@ import { isTypingInField, ISLAND_BOUNDS, getIslandBoundsAtZ } from '../city-conf
 import { clamp, knockDamage, Heat, hitChance, clock } from './rules.js';
 import { JOBS } from './jobs.js';
 import { Debt, zl } from './debt.js';
+import { worldOf, readHash, hashFor } from './worlds.js';
+import { START_JOB, SAVER } from '../quality.js';
 import { drive } from './drive.js';
-import { createKanciak, createStreetBody, dent } from './car-model.js';
+import { createKanciak, createStreetBody, dent, TAIL } from './car-model.js';
 import { createFx } from './fx.js';
 import { Patrols, wheels, wrap } from './patrol.js';
 import { People, aimArm } from './people.js';
@@ -23,6 +25,7 @@ import { Voices, LINES } from './voices.js';
 import { Pilot } from './pilot.js';
 import { keepLoud } from './loud.js';
 import { createSolids, HULL } from './solids.js';
+import { beam } from './night.js';
 
 const GUN = { rate: 0.27, clip: 12, reload: 1.35, range: 62, person: 38, car: 11 };
 const CRUISE = 14.5; // m/s (52 km/h): with the traffic; faster only on the gas
@@ -47,12 +50,14 @@ class Gang {
     this.sounds = createSounds(this.audio);
     this.heat = new Heat();
     let store = null; try { store = localStorage; } catch { /* then the debt lasts as long as the page */ }
-    this.debt = new Debt(store, JOBS.length);
-    this.n = Math.min(this.debt.next, JOBS.length - 1);
+    this.debt = new Debt(store, JOBS.length, readHash(location.hash).get('dlug'));
+    // what was carried over is read once: opened again later, the address must not bring back an old debt or an old job
+    try { history.replaceState(null, '', location.pathname + location.search + (SAVER ? '#lekko' : '')); } catch { /* a frame that may not */ }
+    this.n = this.ask = START_JOB; // n: the job the city is loaded for, ask: the one the title offers
     this.hud = createHud({ minimap: document.getElementById('minimap-canvas') });
     this.voices = new Voices(this.audio, this.hud);
     this.loud = keepLoud(this.audio);
-    this.voices.fetchAll();
+    this.voices.fetchAll([...this.job.cards, this.job.first]);
     this.pilot = new Pilot();
     this.markers = createMarkers({ hud: this.hud, surfaceY, camera: () => this.cameras.camera });
     this.patrols = new Patrols(this.scene, {
@@ -101,6 +106,12 @@ class Gang {
     this.ownBody = () => createKanciak();
     this.body = null;
     car.label = 'Auto';
+    if (this.night) { // the lamps of 1.1 are two narrow spots: at night one has to see where the road goes
+      const s = new THREE.SpotLight(0xfff0d2, 900, 58, 0.52, 0.75, 1.7);
+      s.position.set(0, 0.95, 2.1); s.target.position.set(0, -0.5, 16);
+      car.chassisPivot.add(s, s.target);
+      car.mesh.add(beam());
+    }
     c.updateCar = (dt) => this.driveCar(dt);
     const walk = c.updatePerson.bind(c);
     c.updatePerson = (dt) => {
@@ -170,7 +181,7 @@ class Gang {
     c.heaveY = clamp(c.heaveY + c.heaveVel * dt, -0.08, 0.14);
     p.position.y = c.heaveY;
     const braking = hand || (throttle && c.speed * throttle < -0.3);
-    if (this.body.brake) this.body.brake.emissiveIntensity = braking ? 2.6 : 0.35;
+    if (this.body.brake) this.body.brake.emissiveIntensity = braking ? 2.6 + TAIL : TAIL;
     if (this.body.carState) this.body.carState.value.x = braking ? 1 : 0;
     c.wheelSpin = (c.wheelSpin + clamp((c.speed * dt) / 0.35, -0.48, 0.48)) % (Math.PI * 2);
     for (const w of c.wheels) {
@@ -225,11 +236,12 @@ class Gang {
     for (let i = 0; i < Math.min(5, points / 4); i++) this.fx.puff(x, c.position.y + 0.6, z, { tone: 0.45, size: 0.25, grow: 1.4, dens: 0.3, life: 0.7 });
     if (by === 'car') this.heat.add('bump', this.patrols.seen);
     if (by === 'cop') this.heat.add('copRam', true);
+    if (this.inPrize) this.job.knock?.(this, speed);
     if (this.stage === 'drive' && was >= 50 && this.blacha < 50 && this.blacha > 0) this.voices.say('r_urwalo');
-    if (was >= 22 && this.blacha < 22 && this.blacha > 0) this.voices.say('r_zlom');
+    if (was >= 22 && this.blacha < 22 && this.blacha > 0 && !this.prize) this.voices.say('r_zlom');
     if (was > 0 && this.blacha <= 0) {
       this.log('wrak');
-      this.voices.say('b_blacha');
+      if (!this.trunk) this.voices.say('b_blacha');
       this.sounds.thud();
     }
   }
@@ -240,6 +252,7 @@ class Gang {
     this.heat.add('person', this.patrols.seen);
     this.blacha = Math.max(1, this.blacha - 2);
     this.sounds.thud();
+    if (this.inPrize) this.job.knock?.(this, 6);
     this.voices.any(['b_lezal', 'b_zielone', 'b_wycieraczki']);
     this.voices.any(['f_debil', 'f_wariat'], { distance: 8 });
   }
@@ -265,6 +278,7 @@ class Gang {
     const away = Math.hypot(cx - this.me.position.x, cz - this.me.position.z);
     if (away < 80 && c.kind !== 'hedge') this.sounds.clang(v * (1 - away / 80)); // a patrol can break one too: heard only near
     if (c.prop) this.hideProp(c.prop, c.at ? c.at[0] : cx, c.at ? c.at[1] : cz);
+    if (c.prop === 'lamp' && this.night) { this.hideProp('glow', cx, cz); this.hideProp('pool', cx, cz); this.night.broke(cx, cz); }
     this.log('zlamane', c.kind || 'pole');
   }
 
@@ -441,13 +455,15 @@ class Gang {
     g.position.set(spec.x, surfaceY(spec.x, spec.z), spec.z);
     g.rotation.set(0, spec.heading, 0, 'YXZ');
     this.scene.add(g);
-    this.stand = { group: g, x: spec.x, z: spec.z, yaw: spec.heading };
+    this.stand = { group: g, x: spec.x, z: spec.z, yaw: spec.heading, keys: !!spec.keys };
     this.prizeWas = 100;
   }
 
   clearPrize() {
     if (this.stand) this.scene.remove(this.stand.group);
     this.stand = this.prize = null; this.owner = null; this.wokenAt = this.calledAt = 0;
+    if (this.theirs) this.scene.remove(this.theirs.group);
+    this.trunk = this.theirs = null; this.sounds.radio(0);
   }
 
   takePrize() {
@@ -455,8 +471,7 @@ class Gang {
     this.stand = null;
     this.scene.remove(s.group);
     s.group.remove(this.prize.group);
-    this.stolenOne('cudzy-woz');
-    this.sounds.clang(5);
+    if (!s.keys) { this.stolenOne('cudzy-woz'); this.sounds.clang(5); }
     this.takeBody(this.prize, null, s.x, s.z, s.yaw, 100);
   }
 
@@ -467,6 +482,49 @@ class Gang {
     const o = this._prizeAt ??= { x: 0, y: 0, z: 0 }, p = this.body === this.prize ? this.car.position : this.stand || this.prizeLeft || this.car.position;
     o.x = p.x; o.z = p.z; o.y = surfaceY(p.x, p.z);
     return o;
+  }
+
+  // ------------------------------------------------------------------ the boot
+  // His fists: heard from behind, and the car rocks on its springs
+  thump(k) {
+    const c = this.car, at = this.prizeAt(), d = Math.hypot(at.x - this.me.position.x, at.z - this.me.position.z);
+    if (d > 45) return;
+    this.sounds.fists((this.trunk?.radio > 0 ? 0.35 : 1) * k / (1 + d * 0.06));
+    if (this.inPrize) { c.pitchVel = (c.pitchVel || 0) - 0.22 * k; c.rollVel = (c.rollVel || 0) + (Math.random() - 0.5) * 0.5 * k; c.heaveVel = (c.heaveVel || 0) + 0.25 * k; }
+    else if (this.stand) this.stand.shake = k;
+  }
+
+  // the trigger of a job without a gun
+  playRadio() { if (this.inPrize && this.trunk.play()) { this.sounds.radio(this.trunk.radio); this.log('radio'); } }
+
+  // The police have been told where: one patrol after you
+  alarm() { this.heat.raise(46); this.spawnAt = this.patrols.hunting.length ? 9 : 1.2; }
+
+  // Whoever waits at the end, with their car
+  meet({ men, theirs, drop }) {
+    for (const m of men) this.people.add('czeka', m.x, m.z, Math.atan2(drop.x - m.x, drop.z - m.z));
+    const body = createKanciak({ paint: 0x1d1f22, roof: 0x1d1f22, plate: 'WX 0001' }), g = new THREE.Group();
+    g.add(body.group); wheels(g);
+    g.position.set(theirs.x, surfaceY(theirs.x, theirs.z), theirs.z);
+    g.rotation.set(0, theirs.heading, 0, 'YXZ');
+    for (const x of [-0.6, 0.6]) { const s = new THREE.SpotLight(0xf6efd8, 300, 40, 0.4, 0.8, 1.8); s.position.set(x, 0.7, 2.3); s.target.position.set(x, 0, 14); g.add(s, s.target); }
+    this.scene.add(g);
+    this.theirs = { group: g, x: theirs.x, z: theirs.z, yaw: theirs.heading };
+  }
+
+  // Behind the car of the job: where the lid is
+  bootAt() {
+    const c = this.body === this.prize ? this.car : null, l = c ? null : this.prizeLeft, o = this._boot ??= { x: 0, y: 0, z: 0 };
+    const x = c ? c.position.x : l?.x ?? 0, z = c ? c.position.z : l?.z ?? 0, yaw = c ? c.heading : l?.yaw ?? 0;
+    o.x = x - Math.sin(yaw) * 2.9; o.z = z - Math.cos(yaw) * 2.9; o.y = surfaceY(o.x, o.z);
+    return o;
+  }
+
+  letOut() {
+    const b = this.bootAt(), p = this.people.add('pasazer', b.x, b.z, Math.atan2(this.me.position.x - b.x, this.me.position.z - b.z));
+    if (p) p.to = this.job.men[0];
+    this.sounds.door();
+    this.voices.say('t_nareszcie');
   }
 
   // The owner, from wherever he has got to; from his window while he is still inside
@@ -497,16 +555,20 @@ class Gang {
   door() {
     if (this.stage === 'over' || this.stage === 'title') return null;
     if (this.inCar) return Math.abs(this.car.speed) < 5 ? { label: 'Wysiądź', run: () => this.leaveCar() } : null;
+    if (this.stage === 'open') {
+      const b = this.bootAt();
+      return !(this.openedAt > 0) && Math.hypot(this.person.position.x - b.x, this.person.position.z - b.z) < 2.6 ? { label: 'Otwórz', run: () => this.job.open(this), x: b.x, z: b.z, kind: 'bagaznik' } : null;
+    }
     const p = this.person.position, c = this.car;
     if (this.blacha > 0 && Math.hypot(p.x - c.position.x, p.z - c.position.z) < 3.6) return { label: 'Wsiądź', run: () => this.enterOwn(), x: c.position.x, z: c.position.z };
     const n = this.carNear(2.4);
     if (!n) return null;
     const { kind, it, x, z } = n;
-    return { label: kind === 'swoje' ? 'Wsiądź' : 'Weź auto', run: () => (kind === 'zlecenie' ? this.takePrize() : kind === 'ruch' ? this.steal(it) : kind === 'swoje' ? this.goBack(it) : this.hotwire(it)), x, z, kind };
+    return { label: kind === 'swoje' || it.keys ? 'Wsiądź' : 'Weź auto', run: () => (kind === 'zlecenie' ? this.takePrize() : kind === 'ruch' ? this.steal(it) : kind === 'swoje' ? this.goBack(it) : this.hotwire(it)), x, z, kind };
   }
 
   // ------------------------------------------------------------------ shooting
-  canShoot() { return this.stage !== 'title' && this.stage !== 'over' && this.stage !== 'getin'; }
+  canShoot() { return !this.job.quiet && this.stage !== 'title' && this.stage !== 'over' && this.stage !== 'getin'; }
 
   pick() {
     const me = this.me, x = me.position.x, z = me.position.z;
@@ -591,7 +653,7 @@ class Gang {
     this.heat.reset(); this.patrols.clear(); this.patrols.terms(this.job); this.people.clear(); this.fx.clear(); this.voices.reset(); this.pilot.reset(); this.hud.hush(); this.markers.reset();
     for (const l of this.left) this.scene.remove(l.group);
     this.left.length = 0;
-    this.solids.reset(); this.fx.clearFalls();
+    this.solids.reset(); this.fx.clearFalls(); this.night?.mend();
     for (const h of this._hidden || []) { h.m.instanceMatrix.array.set(h.was, h.i * 16); h.m.instanceMatrix.needsUpdate = true; }
     if (this._hidden) this._hidden.length = 0;
     this.car.hull = null;
@@ -623,7 +685,8 @@ class Gang {
   async begin({ title = true, told = false } = {}) {
     this.cover(true);
     if (title) {
-      const pick = await this.hud.title(this.touch.available, this.loud, { debt: this.debt, zl, jobs: JOBS.map((j) => j.name), n: this.n });
+      const pick = await this.hud.title(this.touch.available, this.loud, { debt: this.debt, zl, jobs: JOBS.map((j) => j.name), n: this.ask });
+      if (worldOf(pick) !== worldOf(this.n)) return void this.travel(pick);
       this.loud.start();
       if (pick !== this.n) { this.n = pick; this.reset(); }
       this.voices.load();
@@ -631,7 +694,7 @@ class Gang {
     }
     if (!told) {
       const cards = this.job.cards;
-      await this.voices.ready([...cards, this.job.id === 'trzy-minuty' ? 'r_auto' : 'c_szukaj'], 1500); // so that the job is heard and not read
+      await this.voices.ready([...cards, this.job.first], 1500); // so that the job is heard and not read
       await this.hud.cards(cards.map((k) => LINES[k][1]), (i) => { this.voices.now += 9; this.voices.say(cards[i], { silent: true }); return this.voices.length(cards[i]) + 0.45; });
       this.voices.hush();
     }
@@ -639,6 +702,15 @@ class Gang {
     this.stage = 'getin';
     this.sounds.phone();
     this.job.begin(this);
+  }
+
+  // To a job in another part of the city, or at another hour: the page loads again for it (worlds.js)
+  travel(n) {
+    this.log('swiat', JOBS[n].id);
+    this.cover(true);
+    this.hud.wait(worldOf(n).id === 'noc' ? 'Czekasz, aż się ściemni.' : 'Czekasz, aż się rozjaśni.');
+    location.hash = hashFor(n, { debt: this.debt.pack(), saver: SAVER });
+    setTimeout(() => location.reload(), 350); // time for the words to be on the screen
   }
 
   setOff(line) {
@@ -689,19 +761,21 @@ class Gang {
     const go = await this.hud.end({ won: true, head: job.name, line: LINES[end][1], rows: [['Wypłata', zl(pay)], ['Dług', `${zl(d.was)} → ${zl(d.now)}`], ...rows],
       next: more ? 'Następne zlecenie' : 'Jeszcze raz', again: more ? 'Jeszcze raz' : '', menu: 'Zlecenia', note: more ? '' : 'Na dziś tyle. Rysiek zadzwoni.' });
     const on = more && go === 'next';
-    if (on) this.n++;
-    this.again(go !== 'menu', !on);
+    this.again(go !== 'menu', !on, on ? this.n + 1 : this.n);
   }
 
   // From the end of one to the start of the next: straight into it, or by way of the title and the choice of jobs
-  again(straight, told) {
-    if (!straight) this.n = Math.min(this.debt.next, JOBS.length - 1);
+  again(straight, told, n = this.n) {
+    const to = straight ? n : Math.min(this.debt.next, JOBS.length - 1), here = worldOf(to) === worldOf(this.n);
+    if (straight && !here) return this.travel(to);
+    this.ask = to;
+    if (here) this.n = to;
     this.reset();
     this.begin(straight ? { title: false, told } : {});
   }
 
   rows() {
-    const r = [['Czas jazdy', clock(this.job.limit - this.left0)], ['Blacha', `${Math.round(this.prize ? this.prizeBlacha : this.blacha)}%`], ['Wystrzelone', String(this.shots)]];
+    const r = [['Czas jazdy', clock(this.job.limit - this.left0)], ['Blacha', `${Math.round(this.prize ? this.prizeBlacha : this.blacha)}%`], ...(this.job.quiet ? [] : [['Wystrzelone', String(this.shots)]]), ...(this.job.rows?.(this) || [])];
     if (this.stolen) r.push(['Cudze auta', String(this.stolen)]);
     if (this.played > 5 && this.frames) r.push(['Klatki', `${Math.min(60, Math.round(this.frames / this.played))} kl./s`]);
     if (this.hitPeople) r.push(['Ludzie na masce', String(this.hitPeople)]);
@@ -782,6 +856,7 @@ class Gang {
 
   // ------------------------------------------------------------------ every frame
   update(dt, elapsed) {
+    this.night?.update(dt, this.me);
     if (this.stage === 'title') { this.people.update(dt, this.probe()); this.people.playerGun.visible = false; this.fx.update(dt); return; }
     this.played += dt;
     const over = this.stage === 'over';
@@ -810,14 +885,14 @@ class Gang {
     if (this.pickAt <= 0) { this.pickAt = 0.12; this.target = this.canShoot() && !over ? this.pick() : null; }
     else if (this.target) { const o = this.target.o, q = o.position || o; this.target.x = q.x; this.target.z = q.z; if (o.dead || o.down) this.target = null; }
     this.people.playerGun.visible = false;
-    if (!this.inCar && !over && (this.stage === 'fight' || this.stage === 'loot' || this.input.fire || (this.target && this.stage !== 'talk'))) {
+    if (!this.inCar && !over && !this.job.quiet && (this.stage === 'fight' || this.stage === 'loot' || this.input.fire || (this.target && this.stage !== 'talk'))) {
       const t = this.target, p = this.person;
       const at = (this._aim ??= new THREE.Vector3());
       if (t) at.set(t.x, t.y, t.z); else at.set(p.position.x + Math.sin(p.heading) * 20, p.position.y + 1.4, p.position.z + Math.cos(p.heading) * 20);
       aimArm(p.rig, at, this.people.playerGun, this.muzzle);
       p.crowd.begin(); p.crowd.add(p.rig, 0); p.crowd.end();
     }
-    if (this.input.fire) this.shoot();
+    if (this.input.fire) { if (this.trunk) this.playRadio(); else this.shoot(); }
     this.people.update(dt, probe);
     if (!over && this.played - this.lastHurt > 6 && this.skora < 60) this.skora = Math.min(60, this.skora + dt * 5);
 
@@ -828,9 +903,13 @@ class Gang {
     // cars left behind stand in the way of the traffic, of the car, of the people and of a bullet; a shoved one slides
     const hull = this.car.hull || HULL;
     if (!this.inCar) this.solid(this.car.position.x, this.car.position.z, this.car.heading, hull, null, this.car);
-    if (this.stand) this.solid(this.stand.x, this.stand.z, this.stand.yaw, HULL);
+    if (this.stand) {
+      this.solid(this.stand.x, this.stand.z, this.stand.yaw, HULL);
+      if (this.stand.shake > 0) { this.stand.shake = Math.max(0, this.stand.shake - dt * 1.6); this.stand.group.rotation.z = Math.sin(this.played * 34) * 0.022 * this.stand.shake; }
+    }
+    if (this.theirs) this.solid(this.theirs.x, this.theirs.z, this.theirs.yaw, HULL);
     for (const l of this.left) { this.leftStep(l, dt); this.solid(l.x, l.z, l.yaw, l.hull || HULL, l); }
-    for (const p of this.patrols.active) if (p.down) this.solid(p.position.x, p.position.z, p.heading, HULL, null, p);
+    for (const p of this.patrols.active) if (p.down || p.post) this.solid(p.position.x, p.position.z, p.heading, HULL, null, p);
 
     this.fx.update(dt);
     let siren = 0;
@@ -907,7 +986,9 @@ class Gang {
       warn: timed && this.left0 >= 0 && this.left0 < 30 ? (this.left0 < 10 ? 2 : 1) : 0,
       task: over ? '' : t.text, dist, turn, bend: this.markers.bend, bendAt: this.markers.bendAt,
       speed: this.inCar ? Math.round(Math.abs(me.speed) * 3.6) : -1, clip: this.canShoot() && !over ? (this.reload > 0 ? -1 : this.clip) : -2, clipMax: GUN.clip,
-      door: door?.label || '', canFire: this.canShoot() && !over,
+      door: door?.label || '', canFire: (this.canShoot() || (!!this.trunk && this.inPrize && this.stage !== 'open')) && !over,
+      fire: this.trunk ? (this.trunk.radio > 0 ? 'Gra' : this.trunk.wait > 0 ? `${Math.ceil(this.trunk.wait)} s` : 'Radio') : 'Strzał',
+      noise: this.trunk ? this.trunk.noise : null, loud: !!this.trunk?.loud,
     });
     this.frames = (this.frames || 0) + 1;
   }

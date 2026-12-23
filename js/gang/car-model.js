@@ -5,8 +5,10 @@
 
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { NIGHT } from '../quality.js';
 import { BODY_SPECS, buildCarGeometry, createLoftedCarMaterial } from '../actor-models.js';
 
+const TAIL = NIGHT ? 1.1 : 0.35; // the rear lamps when nobody brakes
 const PURPLE = 0x4b3566, CREAM = 0xb7a9a4, SILVER = 0xb9bec2;
 
 const mats = new Map();
@@ -135,8 +137,8 @@ function createKanciak({ paint = PURPLE, roof = CREAM, plate = 'WX 0313', police
   const rubber = material(0x25272a, { rough: 0.7 }), chrome = material(0x9a9a96, { rough: 0.35, metal: 0.6 });
   g.add(box(1.74, 0.13, 0.12, 0, 0.47, 2.25, rubber), box(1.74, 0.13, 0.12, 0, 0.49, -2.29, rubber), box(1.70, 0.03, 0.13, 0, 0.555, -2.29, chrome));
   g.add(box(0.9, 0.13, 0.03, 0, 0.68, 2.2, material(0x17191b, { rough: 0.6 }))); // the grille
-  const brake = new THREE.MeshStandardNodeMaterial({ color: 0x8e1710, emissive: 0xc01a10, emissiveIntensity: 0.35, roughness: 0.5 });
-  const lamp = material(0xd8d6c8, { rough: 0.3, glow: 0.25 }), amber = material(0xb8660f, { glow: 0.3 });
+  const brake = new THREE.MeshStandardNodeMaterial({ color: 0x8e1710, emissive: 0xc01a10, emissiveIntensity: TAIL, roughness: 0.5 });
+  const lamp = material(0xd8d6c8, { rough: 0.3, glow: NIGHT ? 4 : 0.25 }), amber = material(0xb8660f, { glow: 0.3 });
   for (const s of [-1, 1]) {
     g.add(box(0.36, 0.13, 0.03, s * 0.55, 0.71, -2.245, brake), box(0.11, 0.13, 0.034, s * 0.74, 0.71, -2.245, amber));
     g.add(box(0.26, 0.15, 0.03, s * 0.6, 0.68, 2.205, lamp), box(0.02, 0.03, 3.3, s * 0.925, 0.62, 0, rubber));
@@ -208,4 +210,4 @@ function dent(body, x, y, z, nx, nz, depth) {
   }
 }
 
-export { PURPLE, SILVER, createKanciak, createStreetBody, dent, material, box, panels, textPlane };
+export { TAIL, PURPLE, SILVER, createKanciak, createStreetBody, dent, material, box, panels, textPlane };

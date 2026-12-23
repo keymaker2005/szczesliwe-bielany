@@ -1,4 +1,4 @@
-import { GANG, LOW } from './quality.js';
+import { GANG, LOW, NIGHT } from './quality.js';
 import * as THREE from 'three/webgpu';
 import { buildRoadNetwork } from './road-network.js';
 import { createPedestrianRoutes } from './pedestrian-routes.js';
@@ -34,9 +34,9 @@ import { deckY, deckPose, surfaceY } from './bridges.js';
 // - Fixed-size local populations replenish distant roads and sidewalks in every direction, protecting the near view.
 // - The player's vehicle or character pushes and is pushed by the traffic (SAT contact, impulses, sparks).
 
-const NUM_CARS = LOW ? 56 : GANG ? 96 : 120; // fewer since step 2.6 (the streets felt crowded)
-const NUM_BUSES = 8;
-const NUM_PEDS = LOW ? 70 : GANG ? 150 : 190;
+const NUM_CARS = NIGHT ? (LOW ? 22 : 34) : LOW ? 56 : GANG ? 96 : 120; // fewer since step 2.6 (the streets felt crowded)
+const NUM_BUSES = NIGHT ? 2 : 8;
+const NUM_PEDS = NIGHT ? (LOW ? 14 : 26) : LOW ? 70 : GANG ? 150 : 190;
 
 // Intelligent Driver Model: max acceleration, comfortable braking, time headway, standstill gap; and the sideways
 // acceleration drivers accept in bends, which sets how fast they take each turn or lane shift

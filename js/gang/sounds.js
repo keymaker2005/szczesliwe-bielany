@@ -67,6 +67,33 @@ function createSounds(audio) {
     // a pole or a sign hit hard enough to give: metal, short, and a rattle
     clang(v = 8) { const k = Math.min(1, v / 14); tone(420, 230, 0.35 * k + 0.12, 0.28, 'triangle'); tone(910, 520, 0.12 * k, 0.18, 'square'); burst({ gain: 0.25 * k + 0.05, freq: 3600, type: 'highpass', decay: 0.2 }); },
     knock() { for (const t of [0, 0.17, 0.5]) tone(88, 52, 0.7, 0.1, 'sine', t); },
+    // fists on the lid of the boot: k 0..1
+    fists(k = 0.5) { const n = k > 0.7 ? 3 : 2; for (let i = 0; i < n; i++) { const d = i * (0.2 - k * 0.05) + Math.random() * 0.03; tone(118 + k * 30, 58, 0.55 + k * 0.6, 0.11, 'sine', d); burst({ gain: 0.2 + k * 0.4, freq: 420, to: 120, decay: 0.09, delay: d }); } },
+    // The radio of an old car: a few bars of dance music nobody owns, through a small speaker. s: for how long, 0: off
+    radio(s) {
+      const m = get();
+      if (!m) return;
+      const c = m.c, t = c.currentTime;
+      if (m.radio) { m.radio.gain.cancelScheduledValues(t); m.radio.gain.setTargetAtTime(0, t, 0.05); m.radio = null; }
+      if (!(s > 0)) return;
+      const out = c.createGain(), hp = c.createBiquadFilter(), lp = c.createBiquadFilter();
+      hp.type = 'highpass'; hp.frequency.value = 230; lp.type = 'lowpass'; lp.frequency.value = 3400;
+      out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(0.5, t + 0.08); out.gain.setValueAtTime(0.5, t + s - 0.5); out.gain.linearRampToValueAtTime(0, t + s);
+      out.connect(hp).connect(lp).connect(audio.mix);
+      m.radio = out;
+      const beat = 60 / 132, hz = (n) => 440 * 2 ** ((n - 69) / 12);
+      const note = (n, at, len, gain, type) => { const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = hz(n); g.gain.setValueAtTime(gain, t + at); g.gain.exponentialRampToValueAtTime(0.001, t + at + len); o.connect(g).connect(out); o.start(t + at); o.stop(t + at + len + 0.02); };
+      const hit = (at, freq, len, gain, type) => { const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = m.noise; f.type = type; f.frequency.value = freq; g.gain.setValueAtTime(gain, t + at); g.gain.exponentialRampToValueAtTime(0.001, t + at + len); n.connect(f).connect(g).connect(out); n.start(t + at, Math.random() * 0.4, len + 0.02); };
+      const roots = [45, 41, 48, 43], third = [3, 4, 4, 4]; // Am F C G
+      const tune = [76, 0, 74, 72, 74, 0, 69, 0, 72, 0, 72, 71, 69, 0, 65, 0, 67, 0, 72, 74, 76, 0, 72, 0, 74, 74, 0, 71, 67, 0, 71, 0];
+      for (let i = 0; i * beat / 2 < s; i++) {
+        const at = i * beat / 2, bar = Math.floor(i / 8) % 4, r = roots[bar];
+        if (i % 2 === 0) { hit(at, 130, 0.13, 1.1, 'lowpass'); note(r, at, 0.2, 0.34, 'triangle'); }
+        else { for (const n of [12, 12 + third[bar], 19]) note(r + n, at, 0.12, 0.075, 'sawtooth'); hit(at, 6000, 0.05, 0.16, 'highpass'); }
+        if (i % 4 === 2) hit(at, 1700, 0.12, 0.5, 'bandpass');
+        const n = tune[i % 32]; if (n) { note(n, at, 0.24, 0.13, 'square'); note(n + 0.08, at, 0.24, 0.08, 'sawtooth'); }
+      }
+    },
     phone() { for (const t of [0, 0.12, 0.24, 0.6, 0.72, 0.84]) tone(1480, 1470, 0.05, 0.08, 'square', t); },
     update(slip, siren) {
       const m = get();

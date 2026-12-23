@@ -54,13 +54,14 @@ import { GestureWheel } from './gestures.js';
 import { SharedTaxi } from './shared-taxi.js';
 import { SharedCalls } from './shared-calls.js';
 
-import { GANG, LOW, SAVER, pixelRatio, quality } from './quality.js';
+import { GANG, LOW, SAVER, NIGHT, pixelRatio, quality } from './quality.js';
 import { watchPicture, rescue, freeCanvases } from './rescue.js';
 import { Governor } from './governor.js';
 import { chunkStatic, freeze, mergeStatic } from './static-chunks.js';
 import { buildDressing } from './gang/dressing.js';
 import { buildPlaces } from './gang/places.js';
 import { Life } from './gang/life.js';
+import { NightLights } from './gang/night.js';
 import { Gang } from './gang/index.js';
 
 // js/main.js
@@ -120,7 +121,7 @@ async function initApp() {
   markInit('lighting');
 
   if (loadingStatus) {
-    loadingStatus.textContent = GANG ? 'Zdejmujemy tablice...' : 'Budowanie ulic Bielan...';
+    loadingStatus.textContent = NIGHT ? 'Gasimy światła na klatkach...' : GANG ? 'Zdejmujemy tablice...' : 'Budowanie ulic Bielan...';
   }
 
   // 3. Build the ground & streets of Bielany, the LoD1 buildings, street details & traffic. First the terrain (the
@@ -1026,9 +1027,9 @@ async function initApp() {
   // Initialize the UI and chase camera around the restored player, or the default taxi on a first visit.
   selectMode(controllerManager.activeMode);
   selectCamera('chase', true);
-  selectTime(GANG ? 'brud' : 'autumn');
+  selectTime(NIGHT ? 'noc' : GANG ? 'brud' : 'autumn');
   if (GANG) {
-    gang = new Gang({ scene, controllers: controllerManager, cameras: cameraSystem, traffic: trafficSystem, audio: audioSystem, map: mapSystem, touch: touchControls, marker: missionMarker, trees: streetDetails.trees, poles: streetDetails.audioSignals });
+    gang = new Gang({ scene, controllers: controllerManager, cameras: cameraSystem, traffic: trafficSystem, audio: audioSystem, map: mapSystem, touch: touchControls, marker: missionMarker, trees: streetDetails.trees, poles: streetDetails.audioSignals, night: NIGHT ? new NightLights(scene, dressing.lamps) : null });
     globalThis.bielany.gang = gang;
     life = new Life(scene, { places, dressing, controllers: controllerManager, fx: gang.fx, low: LOW });
     globalThis.bielany.life = life;
@@ -1232,7 +1233,7 @@ async function initApp() {
       trafficSystem.yieldTo.heading = controllerManager.entities.car.heading;
       missionMarker.update(elapsed);
     }
-    audioSystem.update(dt, elapsed, cameraSystem.camera, lightingSystem.activePresetId === 'midnight');
+    audioSystem.update(dt, elapsed, cameraSystem.camera, ['midnight', 'noc'].includes(lightingSystem.activePresetId));
     if (warmedUp) updateSceneCulling(cameraSystem.camera.position); // the warm-up frame draws every chunk
 
     // Render frame via TSL RenderPipeline (SSR + Bloom)

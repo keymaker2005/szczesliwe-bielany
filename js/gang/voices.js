@@ -8,6 +8,7 @@
 const SPEAKERS = {
   rysiek: { name: 'Rysiek', line: 'phone' }, bohater: { name: '', line: 'self' }, radio: { name: 'Radio', line: 'radio' },
   odbiorca: { name: 'Odbiorca', line: 'street' }, wlasciciel: { name: 'Właściciel', line: 'street' }, paser: { name: 'Garaż', line: 'street' }, bandyta1: { name: '', line: 'street' }, bandyta2: { name: '', line: 'street' },
+  bagaznik: { name: 'Bagażnik', line: 'boot' }, pasazer: { name: 'Pasażer', line: 'street' },
   kierowca: { name: '', line: 'street' }, kierowczyni: { name: '', line: 'street' }, przechodzien: { name: '', line: 'street' }, przechodnia: { name: '', line: 'street' },
 };
 // key: [speaker, text, weight (3 cuts in, 2 waits its turn, 1 only into silence), s before it may be said again]
@@ -41,6 +42,23 @@ const LINES = {
   c_koniec_zlom: ['rysiek', 'Tego nawet na części nie wezmą. Zostałeś z tym sam.', 3], c_koniec_czas: ['rysiek', 'Klient nie czekał. Auto kradzione, garaż zamknięty. Radź sobie.', 3],
   w_moje: ['wlasciciel', 'Ej! To moje auto! Stój!', 3], w_znam: ['wlasciciel', 'Znam twoją mordę, gnoju!', 3], w_dzwonie: ['wlasciciel', 'Dzwonię na policję!', 3],
   s_stop: ['paser', 'Dawaj, dawaj. Stop. Gaś światła.', 3],
+  n_karta1: ['rysiek', 'Nie śpisz? To dobrze. Auto też nie śpi.', 3], n_karta2: ['rysiek', 'Zabierasz je z Chomiczówki i stawiasz pod Lasem Młocińskim.', 3],
+  n_karta3: ['rysiek', 'Bagażnika nie otwierasz. Jak puka, dajesz głośniej radio.', 3], n_szukaj: ['rysiek', 'Szare, pod blokiem. Poznasz po tym, że puka.', 3],
+  n_nie_to: ['rysiek', 'To nie puka. Szukaj tego, co puka.', 3, 6], n_slysze: ['bohater', 'Ktoś tam jest. Nie pytam.', 3],
+  n_powoli: ['rysiek', 'Każdy krawężnik słychać aż u mnie. Powoli.', 2], n_radio: ['rysiek', 'Słychać go na ulicy. Daj radio!', 3],
+  n_patrol: ['rysiek', 'Przed tobą stoją pały. Jedź jak do kościoła.', 3], n_patrol2: ['rysiek', 'Drugi patrol. Noga z gazu.', 3],
+  n_minal: ['bohater', 'Nawet nie spojrzeli.', 2], n_minal2: ['rysiek', 'Dobrze. Teraz już tylko domy i drzewa.', 2],
+  n_uslyszeli: ['rysiek', 'Ktoś usłyszał i zadzwonił. Zaraz tu będą.', 3], n_ogon: ['rysiek', 'Masz ogon i pasażera. Zgub jedno, dowieź drugie.', 3],
+  n_wracaj: ['rysiek', 'Wracaj do auta. On sam nie pojedzie.', 2, 20], n_polowa: ['rysiek', 'Połowa. On też to liczy.', 1],
+  n_las: ['rysiek', 'Ulica się kończy, zaczyna się las. Tam stajesz.', 3], n_bez_pal: ['rysiek', 'Z pałami do lasu? Zgub ich najpierw.', 3], n_czysto: ['rysiek', 'Cisza. Teraz do lasu.', 3],
+  n_otworz: ['rysiek', 'Zgaś silnik. Teraz możesz otworzyć.', 3],
+  n_wygrana: ['rysiek', 'To był klient. Za taksówkę liczę drożej.', 3], n_wygrana_siniaki: ['rysiek', 'To był klient. Policzył siniaki i chce rabat.', 3],
+  n_koniec_auto: ['rysiek', 'Auto stoi, on puka, ludzie patrzą. Zostaw i znikaj.', 3], n_koniec_czas: ['rysiek', 'Nie doczekali się. Teraz szukają jego i ciebie.', 3],
+  t_ile: ['bagaznik', 'Daleko jeszcze?!', 1, 24], t_umowa: ['bagaznik', 'Nie tak się umawialiśmy!', 1, 40], t_place: ['bagaznik', 'Ktoś mi za to zapłaci!', 1, 40],
+  t_duszno: ['bagaznik', 'Tu nie ma czym oddychać!', 1, 40], t_zona: ['bagaznik', 'Moja żona cię znajdzie!', 1, 50], t_radio: ['bagaznik', 'Ścisz to! Błagam!', 1, 14],
+  t_dziura: ['bagaznik', 'Kurwa, moja głowa!', 1, 9], t_glowa: ['bagaznik', 'Patrz na drogę!', 1, 12], t_delikatnie: ['bagaznik', 'Ja tu leżę, człowieku!', 1, 15],
+  t_nareszcie: ['pasazer', 'No nareszcie. Następnym razem biorę autobus.', 3],
+  p_puka: ['radio', 'Słyszysz? W tym aucie coś puka. Za nim!', 3], p_za_szybko: ['radio', 'A ten gdzie się tak spieszy? Za nim!', 3],
   r_koniec_trup: ['rysiek', 'Halo? Halo? No trudno.', 3],
   b_czterech: ['bohater', 'Czterech. Na jedną paczkę.', 3], b_blacha: ['bohater', 'Blacha poszła. Dalej z buta.', 3], b_jeden_mniej: ['bohater', 'Jeden mniej.', 1, 6],
   b_lezal: ['bohater', 'Ktoś leżał. Nie patrzę.', 1, 8], b_zielone: ['bohater', 'Miał zielone. Było.', 1, 8], b_wycieraczki: ['bohater', 'Wycieraczki to rozmażą.', 1, 8],
@@ -76,13 +94,14 @@ class Voices {
 
   // Fetch everything in the background, the first scenes first; about a megabyte. The bytes wait for the mixer: with the
   // sound off at the start (or before the first tap) there is nothing to decode them with yet, so decode() is asked again
-  fetchAll() {
+  // sooner: the lines of the job that is loaded
+  fetchAll(sooner = []) {
     if (this.first) return;
     const get = async (key) => {
       try { const r = await fetch(URL_OF(key)); if (r.ok) this.bytes.set(key, await r.arrayBuffer()); } catch { /* the subtitle stands alone */ }
       await this.decode(key);
     };
-    const keys = Object.keys(LINES), lane = async () => { for (let key; (key = keys.shift());) await get(key); };
+    const keys = [...new Set([...sooner, ...Object.keys(LINES)])], lane = async () => { for (let key; (key = keys.shift());) await get(key); };
     this.first = Promise.all(keys.splice(0, 5).map(get)); // the cards and the first call
     this.first.then(() => Promise.all([lane(), lane(), lane()]));
   }
@@ -126,6 +145,13 @@ class Voices {
       } else hp.connect(lp).connect(g).connect(out);
       return hp;
     }
+    if (line === 'boot') { // through the back seat
+      const lp = c.createBiquadFilter(), body = c.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 900; lp.Q.value = 0.9;
+      body.type = 'peaking'; body.frequency.value = 260; body.gain.value = 7; body.Q.value = 1.2;
+      body.connect(lp).connect(g).connect(out);
+      return body;
+    }
     g.connect(out);
     return g;
   }
@@ -149,6 +175,14 @@ class Voices {
     if (!L) return false;
     const [who, text, weight, again = 0] = L, sp = SPEAKERS[who];
     if (this.now - (this.last.get(key) ?? -1e9) < again) return false;
+    if (sp.line === 'boot') { // he shouts into the gaps: nobody waits for him
+      if ((this.ear && this.ear.until > this.now) || (this.street && this.street.until > this.now)) return false;
+      const node = this.play(key, 'boot', 1.7), length = node?.length ?? text.length * 0.06;
+      this.street = { weight, node, until: this.now + length };
+      this.last.set(key, this.now);
+      this.hud.now(sp.name, text, length + 0.3);
+      return true;
+    }
     if (sp.line === 'street') {
       if (distance > 45 || (this.street && this.street.until > this.now && this.street.weight >= weight)) return false;
       this.street?.node?.stop();

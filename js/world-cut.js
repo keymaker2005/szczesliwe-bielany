@@ -1,5 +1,5 @@
 // js/world-cut.js
-// The trial of 2.0 plays on one stretch, Stare Bielany to Młociny, but the city data covers 35 km2. Built whole it took
+// The jobs of 2.0 play on one stretch at a time (js/gang/worlds.js), but the city data covers 35 km2. Built whole it took
 // a page of Safari past 3 GB while loading and 1.7 GB in play, and iPhones answered by killing the process that draws:
 // a black picture. So 2.0 keeps the surroundings of the job's route and drops the rest from the data (GEO) before
 // anything is built from it: this module must be the first import of main.js. 1.1 keeps the whole city.
@@ -7,10 +7,9 @@
 // turns round there (js/road-network.js, portals).
 
 import { GEO } from './bielany-geodata.js';
-import { GANG, LOW, SAVER } from './quality.js';
-import { JOB, JOB2 } from './gang/rules.js';
+import { GANG, LOW, SAVER, WORLD } from './quality.js';
 
-const MARGIN = SAVER ? 550 : LOW ? 800 : 1400; // m round the box of the route; the haze leaves about a third of a house at 800 m
+const MARGIN = WORLD.margin[SAVER ? 0 : LOW ? 1 : 2]; // m round the box of the route; the haze leaves about a third of a house at 800 m
 
 const boxOf = (r) => {
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
@@ -104,12 +103,26 @@ function cutWorld(geo, b) {
   return geo;
 }
 
+// Streets taken out of the graph (worlds.js closed): neither the way nor the traffic uses them; they are still there to see
+function closeStreets(geo, list = []) {
+  const G = geo.roadGraph, near = (l, x, z) => {
+    const p = [G.nodes[2 * l[0]], G.nodes[2 * l[0] + 1], ...l[6], G.nodes[2 * l[1]], G.nodes[2 * l[1] + 1]];
+    for (let k = 0; k + 3 < p.length; k += 2) {
+      const vx = p[k + 2] - p[k], vz = p[k + 3] - p[k + 1], t = Math.max(0, Math.min(1, ((x - p[k]) * vx + (z - p[k + 1]) * vz) / (vx * vx + vz * vz || 1)));
+      if (Math.hypot(x - p[k] - vx * t, z - p[k + 1] - vz * t) < 6) return true;
+    }
+    return false;
+  };
+  for (const [ax, az, bx, bz] of list) G.links = G.links.filter((l) => !(near(l, ax, az) && near(l, bx, bz)));
+}
+
 if (GANG) {
-  const all = GEO.frame.bounds, at = [JOB.start, JOB.drop, JOB2.start, JOB2.car, JOB2.garage], xs = at.map((p) => p.x), zs = at.map((p) => p.z);
+  closeStreets(GEO, WORLD.closed);
+  const all = GEO.frame.bounds, at = WORLD.at, xs = at.map((p) => p.x), zs = at.map((p) => p.z);
   cutWorld(GEO, {
     minX: Math.max(all.minX, Math.min(...xs) - MARGIN), maxX: Math.min(all.maxX, Math.max(...xs) + MARGIN),
     minZ: Math.max(all.minZ, Math.min(...zs) - MARGIN), maxZ: Math.min(all.maxZ, Math.max(...zs) + MARGIN),
   });
 }
 
-export { cutWorld, clipRing, clipLine };
+export { closeStreets, cutWorld, clipRing, clipLine };

@@ -12,6 +12,8 @@ import { groundY } from '../terrain.js';
 import { noise2D } from '../tsl-materials.js';
 import { createKanciak } from './car-model.js';
 import { kept } from './rules.js';
+import { NIGHT } from '../quality.js';
+import { lampSets, works } from './night.js';
 
 const CURB = ISLAND_BOUNDS.sidewalkHeight;
 // repeatable 0..1 from a number or a place
@@ -140,6 +142,8 @@ function buildDressing(scene, { network, colliders, low = false }) {
   paint.side = both.side = THREE.DoubleSide; // the panels are single sheets
   const shells = new Batch('Dressing parked paint', mergeGeometries(shell, false), paint, { seen: 380 }), rests = new Batch('Dressing parked rest', mergeGeometries(rest, false), both, { cast: false, seen: 210 });
 
+  const night = NIGHT ? Object.fromEntries(Object.entries(lampSets()).map(([k, [g, m, o]]) => [k, new Batch(`Dressing ${k}`, g, m, o)])) : null;
+
   const free = (x, z) => blockAt(x, z) && !buildingAt(x, z) && !kept(x, z);
 
   // --- along the streets
@@ -151,7 +155,7 @@ function buildDressing(scene, { network, colliders, low = false }) {
     const inwards = Math.atan2(-e.rx, -e.rz), yaw = Math.atan2(e.dx, e.dz);
     for (let s = 14 + rnd(e0) * 10; s < e.len - 10; s += 36) {
       const [x, z] = at(s, e.half + 0.75);
-      if (free(x, z)) batch.lamp.put(x, groundY(x, z) + CURB, z, inwards);
+      if (free(x, z)) { const y = groundY(x, z) + CURB; batch.lamp.put(x, y, z, inwards); if (night && works(x, z)) { night.glow.put(x, y, z, inwards); night.pool.put(x, y, z, inwards); } }
       if (rnd(e0, s) < 0.12) { const [bx, bz] = at(s + 5, e.half + 1.4); if (free(bx, bz)) batch.box.put(bx, groundY(bx, bz) + CURB, bz, inwards); }
     }
     if (e.len < 40) continue;
@@ -243,10 +247,10 @@ function buildDressing(scene, { network, colliders, low = false }) {
     }
   }
   const stats = {};
-  for (const [name, b] of [...Object.entries(batch), ['zaparkowane', shells], ['', rests], ['napisy', writing]]) { const c = b.build(group); if (name) stats[name] = c; }
+  for (const [name, b] of [...Object.entries(batch), ['zaparkowane', shells], ['', rests], ['napisy', writing], ...Object.entries(night || {})]) { const c = b.build(group); if (name) stats[name] = c; }
   scene.add(group);
   console.info('[dressing]', JSON.stringify(stats));
-  return { group, stats, chimneys: batch.chimney.m, benches: batch.bench.m, bins: batch.bins.m, parked: shells.m };
+  return { group, stats, lamps: night ? night.glow.m : [], chimneys: batch.chimney.m, benches: batch.bench.m, bins: batch.bins.m, parked: shells.m };
 }
 
 export { buildDressing, piece, block, tube, Batch, rnd, PAINTS };

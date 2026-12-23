@@ -4,6 +4,9 @@
 // buildings back out of a dead card, so it says what happened and loads itself again in the lightest form (#lekko in
 // the address, read by js/quality.js as SAVER on phones); when even that dies, it asks before it tries once more.
 
+import { readHash, hashFor } from './gang/worlds.js';
+import { START_JOB } from './quality.js';
+
 const PATIENCE = 9000; // ms without a word from the card before the picture is taken for dead
 
 // Calls lost(why) once: the device says it is lost, or work handed to it is never done
@@ -28,14 +31,14 @@ function watchPicture(renderer, lost, { ready = () => true, every = 4000, patien
 
 function rescue(why) {
   console.warn('[rescue]', why);
-  const tried = location.hash === '#lekko';
+  const tried = readHash(location.hash).has('lekko');
   const box = document.createElement('div');
   box.className = 'g-rescue';
   const h = document.createElement('h2'), p = document.createElement('p'), b = document.createElement('button');
   h.textContent = 'Zgasło.';
   p.textContent = tried ? 'Znowu zabrakło pamięci na obraz. Zamknij inne karty i aplikacje, potem spróbuj.' : 'Zabrakło pamięci na obraz. Wczytuję lżejszą wersję.';
   b.textContent = 'Jeszcze raz'; b.className = 'g-go'; b.type = 'button';
-  const again = () => { location.hash = 'lekko'; location.reload(); };
+  const again = () => { location.hash = hashFor(START_JOB, { saver: true }); location.reload(); };
   b.addEventListener('click', again);
   box.append(h, p, b);
   document.body.append(box);

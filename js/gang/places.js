@@ -13,7 +13,8 @@ import { BUILDINGS, ISLAND_BOUNDS, SIDEWALKS, blockAt, buildingAt, nearestRoads 
 import { groundY } from '../terrain.js';
 import { noise2D } from '../tsl-materials.js';
 import { findRoute } from '../gps-route.js';
-import { JOB, JOB2, kept } from './rules.js';
+import { JOB2, kept } from './rules.js';
+import { WORLD } from '../quality.js';
 import { Batch, piece, block, tube, rnd } from './dressing.js';
 
 const CURB = ISLAND_BOUNDS.sidewalkHeight;
@@ -185,14 +186,14 @@ function pavement() {
 function routeHeat() {
   const hot = new Map();
   const mark = (x, z, r) => { for (let ix = Math.floor((x - r) / 32); ix <= Math.floor((x + r) / 32); ix++) for (let iz = Math.floor((z - r) / 32); iz <= Math.floor((z + r) / 32); iz++) hot.set(ix * 100000 + iz, 1); };
-  for (const [from, to] of [[JOB.start, JOB.drop], [JOB2.car, JOB2.garage]]) try {
+  for (const [from, to] of WORLD.routes) try {
     const q = findRoute(from.x, from.z, to.x, to.z)?.pts || [];
     for (let i = 0; i + 3 < q.length; i += 2) {
       const l = Math.hypot(q[i + 2] - q[i], q[i + 3] - q[i + 1]), n = Math.max(1, Math.ceil(l / 20));
       for (let k = 0; k <= n; k++) mark(q[i] + ((q[i + 2] - q[i]) * k) / n, q[i + 1] + ((q[i + 3] - q[i + 1]) * k) / n, 45);
     }
   } catch { /* no route, no bonus */ }
-  mark(JOB.drop.x, JOB.drop.z, 95); mark(JOB2.car.x, JOB2.car.z, 80); mark(JOB2.garage.x, JOB2.garage.z, 60);
+  for (const [p, r] of WORLD.thick) mark(p.x, p.z, r);
   return (x, z) => (hot.has(Math.floor(x / 32) * 100000 + Math.floor(z / 32)) ? 1.8 : 1);
 }
 
@@ -272,7 +273,7 @@ function buildPlaces(scene, { network, colliders, parked = [], low = false }) {
   const put = (k, x, z, yaw, o = {}) => { batch[k].put(x, yAt(x, z), z, yaw, o); count(k); taken.add(cellOf(x, z)); };
 
   // --- the jobs' own
-  {
+  if (WORLD.jobs.includes(1)) {
     const g = JOB2.garage;
     put('brama', g.x, g.z, g.heading);
     for (const xc of [-3.07, 3.07]) solid(g.x, g.z, g.heading, 1.6, 2.78, 0, 2.5, 'garage', { xc });

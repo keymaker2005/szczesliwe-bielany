@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { positionWorld, attribute, uv, fract, floor, mod, mix, color, float, vec2, vec3, smoothstep, step, fwidth, max, min, abs, sin } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { noise2D } from './tsl-materials.js';
-import { GANG } from './quality.js';
+import { GANG, NIGHT } from './quality.js';
 import { groundY } from './terrain.js';
 import { GEO } from './bielany-geodata.js';
 
@@ -160,6 +160,12 @@ function createFacadeMaterial() {
     const bare = smoothstep(0.73, 0.77, noise2D(vec2(h.mul(0.45), y.mul(0.5))).mul(0.7).add(noise2D(vec2(h.mul(2.2), y.mul(2.4))).mul(0.3))).mul(float(1).sub(win.min(1)));
     const grime = float(1).sub(smoothstep(0.18, 0.7, streak).mul(0.5)).mul(float(1).sub(low.mul(0.5))).mul(float(1).sub(patch.mul(0.2)));
     mat.colorNode = mix(mix(mat.colorNode, vec3(0.33, 0.31, 0.26), 0.25), vec3(0.36, 0.25, 0.2), bare.mul(0.8)).mul(grime);
+  }
+  if (NIGHT) { // two in the morning: one window in nine is awake, most of them yellow, some blue with a television
+    const h = fract(sin(bi.mul(12.99).add(si.mul(78.23)).add(bid.mul(437.5))).mul(43758.55));
+    const awake = mix(step(0.89, h), float(0.11), far).mul(mix(float(1), float(0.4), k3));
+    const lamp = mix(vec3(1.0, 0.62, 0.27), vec3(1.0, 0.8, 0.5), fract(h.mul(97.3)));
+    mat.emissiveNode = mix(lamp, vec3(0.32, 0.5, 0.9), step(0.985, h)).mul(win).mul(awake).mul(sin(cu.mul(50)).mul(0.14).add(0.5)).mul(mix(float(0.55), float(1), cv)); // through a curtain, brighter near the ceiling
   }
   mat.roughnessNode = mix(float(0.9), float(0.16), win);
   mat.metalnessNode = mix(float(0.0), float(0.3), win);

@@ -131,6 +131,11 @@ class People {
         this.walk(p, -dx, -dz, v2, dt);
         p.heading = Math.atan2(-dx, -dz);
         if (d > 90) { p.active = false; continue; }
+      } else if (p.kind === 'pasazer') { // out of the boot: stretches, then off to the others
+        const tx = p.to.x - p.x, tz = p.to.z - p.z;
+        if (p.age > 1.3 && Math.hypot(tx, tz) > 1.4) { p.heading = Math.atan2(tx, tz); this.walk(p, tx, tz, 1.5, dt); }
+      } else if (p.kind === 'czeka') { // whoever waits: turns to the car that comes
+        if (d < 60) p.heading = Math.atan2(dx, dz);
       } else if (p.kind === 'owner') { // after his car, as long as his breath lasts
         p.heading = Math.atan2(dx, dz);
         if (p.age < 13 && d > 2.2) this.walk(p, dx, dz, Math.min(5.8, 2 + p.age * 3), dt);

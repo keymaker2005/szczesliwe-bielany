@@ -14,6 +14,7 @@ import * as THREE from 'three/webgpu';
 import { GEO } from './bielany-geodata.js';
 import { Builder, frameOf, toPts, facadeTexture, mat } from './landmark-kit.js';
 import { groundY } from './terrain.js';
+import { GANG } from './quality.js';
 
 const bryantParkLawn = null;
 
@@ -226,12 +227,13 @@ function galeria(b) {
   b.box(f, eu, f.hv + 1.6, 27, 3.4, 2.6, 9, dark);
   b.sign(f, 'Galeria Młociny', eu, f.hv + 3.35, 10.3, { w: 18, h: 1.9, bg: null, fg: '#ffffff', font: '600' });
   // the rust letters on the plaza, each its own block, spread out
-  const word = 'Młociny';
+  // (2.0 drives there: in the model they and the paving lie across the street in front, so it goes without)
+  const word = GANG ? '' : 'Młociny';
   [...word].forEach((ch, i) => {
     const lu = eu + ne * (i - 3) * 6.5;
     b.letters(f, ch, lu, f.hv + 16 + (i % 2) * 1.5, 1.5, { w: 2.6, h: 3, bg: null, fg: '#8a3b22', font: '800' }, (i % 3 - 1) * 0.12, 0.4);
   });
-  b.box(f, eu, f.hv + 14, 70, 26, 0.06, 0, mat({ color: 0xb5b3ad, rough: 0.95 })); // the paved plaza
+  if (!GANG) b.box(f, eu, f.hv + 14, 70, 26, 0.06, 0, mat({ color: 0xb5b3ad, rough: 0.95 })); // the paved plaza
   // tenant boards (fictional names) on the upper drum and the long front
   const tenants = ['DOM MODY WISŁA', 'Księgarnia Kartka', 'Sport Bielany', 'Kawiarnia Pod Kasztanem', 'Apteka Na Rogu', 'Obuwie Krok'];
   tenants.forEach((name, i) => b.sign(f, name, cu - ne * 3, dv + 1.5 + rB + 0.25, 22 - i * 1.6, { w: 11, h: 1.3, bg: null, fg: '#f2f2f0', font: '700' }));

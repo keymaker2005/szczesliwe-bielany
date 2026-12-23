@@ -23,7 +23,7 @@ function createHud({ minimap }) {
   const bar = (name, cls) => {
     const w = el('div', `g-bar ${cls}`), t = el('div', 'g-track'), fill = el('i'), ghost = el('s');
     t.append(ghost, fill); w.append(el('b', '', name), t); state.append(w);
-    return { w, fill, ghost };
+    return { w, fill, ghost, name: w.firstChild };
   };
   const blacha = bar('Blacha', 'g-blacha'), skora = bar('Skóra', 'g-skora'), paly = bar('Pały', 'g-paly');
   // the eye of the police at the end of their row: open and red (they see you), half shut (they look), shut (lost them)
@@ -88,9 +88,12 @@ function createHud({ minimap }) {
     update(dt, s) {
       if (subTimer > 0) { subTimer -= dt; if (subTimer <= 0) sub.classList.remove('on'); }
       if (subTimer <= 0.05 && queue.length) say(...queue.shift());
-      const bl = Math.round(s.blacha), wasBlacha = cache.blacha ?? bl, sk = Math.round(s.skora), wasSkora = cache.skora ?? sk, pa = Math.round(s.paly);
+      const bl = Math.round(s.blacha), wasBlacha = cache.blacha ?? bl, quiet = s.noise == null, sk = Math.round(quiet ? s.skora : s.noise), wasSkora = cache.skora ?? sk, pa = Math.round(s.paly);
       if (ch('blacha', bl)) { blacha.fill.style.transform = `scaleX(${bl / 100})`; blacha.w.classList.toggle('low', bl < 30); lose(blacha, wasBlacha, bl); }
-      if (ch('skora', sk)) { skora.fill.style.transform = `scaleX(${sk / 100})`; skora.w.classList.toggle('low', sk < 30); lose(skora, wasSkora, sk); }
+      // the second bar is the man, or in the job at night how loud the boot is
+      if (ch('second', quiet)) { skora.name.textContent = quiet ? 'Skóra' : 'Hałas'; skora.w.classList.toggle('g-halas', !quiet); cache.skora = null; }
+      if (ch('skora', sk)) { skora.fill.style.transform = `scaleX(${sk / 100})`; if (quiet) lose(skora, wasSkora, sk); else skora.ghost.style.transform = 'scaleX(0)'; }
+      if (ch('alarm', quiet ? sk < 30 : !!s.loud)) skora.w.classList.toggle('low', cache.alarm);
       if (ch('paly', pa)) paly.fill.style.transform = `scaleX(${pa / 100})`;
       if (ch('eye', s.eye || '')) { eye.svg.toggleAttribute('hidden', !s.eye); if (s.eye) { eye.svg.dataset.s = s.eye; eye.use.setAttribute('href', EYES[s.eye]); } }
       if (ch('foot', s.onFoot)) { root.classList.toggle('foot', s.onFoot); btn.hand.hidden = s.onFoot; btn.gas.textContent = s.onFoot ? 'Bieg' : 'Gaz'; }
@@ -113,6 +116,7 @@ function createHud({ minimap }) {
       if (ch('clip', s.clip)) { ammo.textContent = s.clip === -2 ? '' : s.clip === -1 ? 'ładuję' : `${s.clip}/${s.clipMax}`; ammo.classList.toggle('low', s.clip >= -1 && s.clip <= 3); }
       if (ch('door', s.door)) { btn.door.hidden = !s.door; if (s.door) btn.door.textContent = s.door; }
       if (ch('fire', s.canFire)) btn.fire.hidden = !s.canFire;
+      if (ch('fireword', s.fire)) btn.fire.textContent = s.fire;
       if (fps) { const f = (fpsEl ??= document.getElementById('hud-fps'))?.textContent; if (ch('fps', f)) fps.textContent = `${f} kl./s`; }
     },
     // full-screen texts; each resolves when the player goes on
@@ -122,8 +126,8 @@ function createHud({ minimap }) {
         const b = el('button', 'g-go', 'Wsiadasz?');
         b.type = 'button';
         const keys = el('p', 'g-keys', touch
-          ? 'Lewy kciuk: gałka, auto trzyma prędkość ruchu. Prawy: gaz, strzał, ręczny, drzwi. Pieszo gaz to bieg.'
-          : 'WSAD jazda i chodzenie · Shift gaz i bieg · Spacja ręczny · F drzwi · lewy przycisk myszy strzał · M mapa · N dźwięk');
+          ? 'Lewy kciuk: gałka, auto trzyma prędkość ruchu. Prawy: gaz, strzał albo radio, ręczny, drzwi. Pieszo gaz to bieg.'
+          : 'WSAD jazda i chodzenie · Shift gaz i bieg · Spacja ręczny · F drzwi · lewy przycisk myszy strzał albo radio · M mapa · N dźwięk');
         // the switch for the sound: a phone has no key for it
         const ear = el('button', 'g-ear'), tell = () => { ear.textContent = `Dźwięk: ${sound.on ? 'włączony' : 'wyłączony'}`; ear.setAttribute('aria-pressed', String(sound.on)); };
         ear.type = 'button'; ear.hidden = !sound;
@@ -140,11 +144,13 @@ function createHud({ minimap }) {
           if (story.debt.begun) { const z = el('button', 'g-zero', 'Od zera'); z.type = 'button'; z.addEventListener('click', () => { story.debt.clear(); n = 0; mark(); say(); z.remove(); }); list.append(z); }
         }
         cover.replaceChildren(el('h1', '', 'Szczęśliwe Bielany'), el('p', 'g-motto', 'Zbrodnia trzyma ludzi krótko.'), ...(story ? [owed, list] : []), go1, keys,
-          el('p', 'g-fine', 'Wersja próbna 2.0, dwa zlecenia. Przemoc i brzydkie słowa, od 16 lat. Ludzie, gangi i zdarzenia są zmyślone.'));
+          el('p', 'g-fine', 'Wersja próbna 2.0, trzy zlecenia. Przemoc i brzydkie słowa, od 16 lat. Ludzie, gangi i zdarzenia są zmyślone.'));
         cover.className = 'g-cover on title';
         b.addEventListener('click', () => { cover.className = 'g-cover'; go(n); }, { once: true });
       });
     },
+    // a word while the page loads another part of the city
+    wait(text) { cover.replaceChildren(el('p', 'g-card', text)); cover.className = 'g-cover on card'; },
     // shown(i): the card is up (its voice starts); gives back how many seconds it stays by itself
     async cards(list, shown = null) {
       for (const [i, text] of list.entries()) {

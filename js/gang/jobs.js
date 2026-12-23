@@ -3,10 +3,10 @@
 // where it goes, what is to be done at every stage, what Rysiek has to say about it and what it pays.
 // The stages are shared, so that everything that hangs on them (marks, patrols, the clock) works in every job:
 //   getin   to the car the job is about      drive   on the way, against the clock
-//   shake   there, but with the police behind   talk, fight, loot   the end of the first job
+//   shake   there, but with the police behind   talk, fight, loot   the end of the first job   open   of the third
 // g is the Gang (index.js). Nothing here draws or needs THREE.
 
-import { JOB, JOB2, payFor, payForCar } from './rules.js';
+import { JOB, JOB2, JOB3, TRUNK, Trunk, suspects, payFor, payForCar, payForTrunk } from './rules.js';
 
 const away = (g, p) => Math.hypot(g.me.position.x - p.x, g.me.position.z - p.z);
 
@@ -24,7 +24,7 @@ const done = (g) => (g.wayAll ? 1 - (g.way?.length ?? g.wayAll) / g.wayAll : 0);
 const threeMinutes = {
   ...JOB,
   name: 'Trzy minuty',
-  cards: ['r_karta1', 'r_karta2', 'r_karta3'],
+  cards: ['r_karta1', 'r_karta2', 'r_karta3'], first: 'r_auto',
   goalName: 'Nocznickiego',
   goal: JOB.drop,
 
@@ -81,7 +81,7 @@ const threeMinutes = {
 const notYours = {
   ...JOB2,
   name: 'Cudzy wóz',
-  cards: ['c_karta1', 'c_karta2', 'c_karta3'],
+  cards: ['c_karta1', 'c_karta2', 'c_karta3'], first: 'c_szukaj',
   goalName: 'Garaż, Barcicka',
   goal: JOB2.garage,
 
@@ -139,6 +139,110 @@ const notYours = {
   won: (g) => (g.left0 < 0 ? 'r_wygrana_pozno' : g.prizeBlacha < 85 ? 'c_wygrana_rysy' : 'c_wygrana'),
 };
 
-const JOBS = [threeMinutes, notYours];
+// Somebody in the boot, at night. quiet: nothing to shoot with, the trigger is the radio. What he is doing there comes out
+// at the end, and it is not what the player has been thinking all the way
+const inTheBoot = {
+  ...JOB3,
+  name: 'Bagażnik', quiet: true,
+  cards: ['n_karta1', 'n_karta2', 'n_karta3'], first: 'n_szukaj',
+  goalName: 'Las Młociński',
+  goal: JOB3.drop,
+
+  reset(g) {
+    g.setPrize(JOB3.car);
+    g.trunk = new Trunk();
+    g.bangAt = 1; g.mutterAt = 5; g.openedAt = 0; g.eyed = 0;
+    for (const p of JOB3.posts) g.patrols.stand(p);
+    g.meet(JOB3);
+  },
+  begin(g) { g.voices.say('n_szukaj'); },
+  took(g, prize) {
+    if (g.stage !== 'getin') return;
+    if (!prize) { g.voices.say('n_nie_to'); return; }
+    g.setOff(null);
+    g.trunk.noise = 38; // the door woke him
+    g.voices.say('n_slysze');
+  },
+  target: (g) => g.prizeAt(),
+
+  // the car took a knock at `speed` m/s
+  knock(g, speed) {
+    if (!g.trunk.knock(speed)) return;
+    g.bangAt = 0.25;
+    if (g.stage !== 'drive' && g.stage !== 'shake') return;
+    if (speed > 5 && g.voices.any(['t_dziura', 't_glowa', 't_delikatnie'])) g.mutterAt = 7;
+    if (g.trunk.bruises === 2) g.once('slow', () => g.voices.say('n_powoli'));
+  },
+
+  story(g, dt) {
+    const t = g.trunk, mine = g.inPrize, d = away(g, JOB3.drop), going = g.stage === 'drive' || g.stage === 'shake';
+    if (g.stage === 'open') {
+      if (g.openedAt > 0 && (g.openedAt -= dt) <= 0) g.win(300);
+      return;
+    }
+    if (!going) { if (g.stage === 'getin') this.bang(g, dt, 30); return; } // that is how you know which car
+    const reported = t.update(dt, mine ? { slip: g.car.slip || 0, speed: Math.abs(g.car.speed) } : {});
+    this.bang(g, dt, t.noise);
+    if ((g.mutterAt -= dt) <= 0) {
+      g.mutterAt = 2;
+      if (mine && t.radio > 0 && g.voices.say('t_radio')) g.mutterAt = 12;
+      else if (mine && t.noise > 24 && g.voices.any(['t_ile', 't_umowa', 't_place', 't_duszno', 't_zona'])) g.mutterAt = 8 + Math.random() * 6;
+    }
+    if (g.prizeBlacha <= 0) return void g.fail('Auto stoi.', 'n_koniec_auto', 'wrak');
+    if (t.loud && mine) g.once('radio', () => g.voices.say('n_radio'));
+    // somebody in a window, or a patrol at the kerb
+    if (reported && !g.heat.wanted) { g.log('uslyszeli'); g.alarm(); g.voices.say('n_uslyszeli'); }
+    for (const p of g.patrols.posts) {
+      const pd = away(g, p.position), speed = Math.abs(g.me.speed || 0);
+      if (pd < 190 && mine && !g.heat.wanted) g.once(`post${p.i}`, () => g.voices.say(p.i ? 'n_patrol2' : 'n_patrol'));
+      if (!p.seen || !mine || !suspects({ d: pd, speed, loud: t.loud, knocked: g.played - g.lastKnock < 1 })) { if (pd < 42) p.past = true; else if (p.past && pd > 58) { p.past = false; g.eyed = 0; if (!g.heat.wanted) g.once(`past${p.i}`, () => g.voices.say(p.i ? 'n_minal2' : 'n_minal')); } continue; }
+      g.eyed += dt;
+      if (g.eyed < 0.5) continue; // the time to brake
+      g.eyed = 0;
+      g.log('patrol', t.loud ? 'halas' : 'predkosc');
+      g.patrols.wake(p);
+      g.alarm();
+      g.voices.say(t.loud ? 'p_puka' : 'p_za_szybko');
+    }
+    if (g.heat.wanted && g.patrols.seen) g.once('tail', () => g.voices.say('n_ogon'));
+    if (!g.inCar && away(g, g.prizeAt()) > 25) g.once('left', () => g.voices.say('n_wracaj'));
+    if (done(g) > 0.5) g.once('middle', () => g.voices.say('n_polowa'));
+    if (g.stage === 'drive' && clock(g, 'n_koniec_czas')) return;
+    if (d < 240 && mine && !g.heat.wanted) g.once('trees', () => g.voices.say('n_las'));
+    if (d < 32 && mine && g.heat.wanted && g.stage === 'drive') g.shake('n_bez_pal');
+    if (g.stage === 'shake' && !g.heat.wanted) g.once('clean', () => g.voices.say('n_czysto'));
+    if (d < JOB3.drop.r && mine && !g.heat.wanted && Math.abs(g.car.speed) < 2.2) { g.stage = 'open'; g.sounds.radio(0); t.radio = 0; g.log('las', String(Math.round(g.left0))); g.voices.say('n_otworz'); }
+  },
+
+  // his fists on the lid: the louder he is, the faster and harder
+  bang(g, dt, noise) {
+    if (noise < 14 || (g.bangAt -= dt) > 0) return;
+    g.bangAt = (3.1 - noise * 0.021) * (0.75 + Math.random() * 0.5);
+    g.thump(0.35 + noise / 130);
+  },
+
+  open(g) {
+    if (g.openedAt > 0) return;
+    g.letOut();
+    g.openedAt = Math.max(3.4, g.voices.length('t_nareszcie') + 1);
+  },
+
+  task(g) {
+    const go = { x: JOB3.drop.x, z: JOB3.drop.z }, at = g.prizeAt();
+    if (g.stage === 'getin') return { text: g.inCar ? 'Wysiądź i znajdź auto, które puka' : 'Weź auto, które puka', x: at.x, z: at.z };
+    if (g.stage === 'open') return g.openedAt > 0 ? { text: '', x: null } : { text: g.inCar ? 'Wysiądź i otwórz bagażnik' : 'Otwórz bagażnik', x: at.x, z: at.z };
+    if (g.stage !== 'drive' && g.stage !== 'shake') return { text: '', x: null };
+    if (!g.inPrize) return { text: 'Wracaj do auta z bagażnikiem', x: at.x, z: at.z };
+    if (g.stage === 'shake' && g.heat.wanted) return { text: 'Zgub pały', x: null };
+    const post = !g.heat.wanted && g.patrols.posts.some((p) => away(g, p.position) < 150);
+    return { text: post ? 'Pały przy drodze: do 60 i cicho' : g.trunk.loud ? 'Słychać go. Daj radio' : away(g, go) < 45 ? 'Stań pod lasem' : 'Zawieź bagażnik do lasu', ...go, far: true };
+  },
+
+  pay: (g) => payForTrunk({ late: -g.left0, bruises: g.trunk.bruises }),
+  won: (g) => (g.trunk.bruises > 7 ? 'n_wygrana_siniaki' : 'n_wygrana'),
+  rows: (g) => [['Siniaki', String(g.trunk.bruises)]],
+};
+
+const JOBS = [threeMinutes, notYours, inTheBoot];
 
 export { JOBS };

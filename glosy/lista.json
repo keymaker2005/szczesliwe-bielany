@@ -448,5 +448,185 @@
   "plik": "s_stop",
   "glos": "paser",
   "tekst": "Dawaj, dawaj. Stop. Gaś światła."
+ },
+ {
+  "plik": "n_karta1",
+  "glos": "rysiek",
+  "tekst": "Nie śpisz? To dobrze. Auto też nie śpi."
+ },
+ {
+  "plik": "n_karta2",
+  "glos": "rysiek",
+  "tekst": "Zabierasz je z Chomiczówki i stawiasz pod Lasem Młocińskim."
+ },
+ {
+  "plik": "n_karta3",
+  "glos": "rysiek",
+  "tekst": "Bagażnika nie otwierasz. Jak puka, dajesz głośniej radio."
+ },
+ {
+  "plik": "n_szukaj",
+  "glos": "rysiek",
+  "tekst": "Szare, pod blokiem. Poznasz po tym, że puka."
+ },
+ {
+  "plik": "n_nie_to",
+  "glos": "rysiek",
+  "tekst": "To nie puka. Szukaj tego, co puka."
+ },
+ {
+  "plik": "n_slysze",
+  "glos": "bohater",
+  "tekst": "Ktoś tam jest. Nie pytam."
+ },
+ {
+  "plik": "n_powoli",
+  "glos": "rysiek",
+  "tekst": "Każdy krawężnik słychać aż u mnie. Powoli."
+ },
+ {
+  "plik": "n_radio",
+  "glos": "rysiek",
+  "tekst": "Słychać go na ulicy. Daj radio!"
+ },
+ {
+  "plik": "n_patrol",
+  "glos": "rysiek",
+  "tekst": "Przed tobą stoją pały. Jedź jak do kościoła."
+ },
+ {
+  "plik": "n_patrol2",
+  "glos": "rysiek",
+  "tekst": "Drugi patrol. Noga z gazu."
+ },
+ {
+  "plik": "n_minal",
+  "glos": "bohater",
+  "tekst": "Nawet nie spojrzeli."
+ },
+ {
+  "plik": "n_minal2",
+  "glos": "rysiek",
+  "tekst": "Dobrze. Teraz już tylko domy i drzewa."
+ },
+ {
+  "plik": "n_uslyszeli",
+  "glos": "rysiek",
+  "tekst": "Ktoś usłyszał i zadzwonił. Zaraz tu będą."
+ },
+ {
+  "plik": "n_ogon",
+  "glos": "rysiek",
+  "tekst": "Masz ogon i pasażera. Zgub jedno, dowieź drugie."
+ },
+ {
+  "plik": "n_wracaj",
+  "glos": "rysiek",
+  "tekst": "Wracaj do auta. On sam nie pojedzie."
+ },
+ {
+  "plik": "n_polowa",
+  "glos": "rysiek",
+  "tekst": "Połowa. On też to liczy."
+ },
+ {
+  "plik": "n_las",
+  "glos": "rysiek",
+  "tekst": "Ulica się kończy, zaczyna się las. Tam stajesz."
+ },
+ {
+  "plik": "n_bez_pal",
+  "glos": "rysiek",
+  "tekst": "Z pałami do lasu? Zgub ich najpierw."
+ },
+ {
+  "plik": "n_czysto",
+  "glos": "rysiek",
+  "tekst": "Cisza. Teraz do lasu."
+ },
+ {
+  "plik": "n_otworz",
+  "glos": "rysiek",
+  "tekst": "Zgaś silnik. Teraz możesz otworzyć."
+ },
+ {
+  "plik": "n_wygrana",
+  "glos": "rysiek",
+  "tekst": "To był klient. Za taksówkę liczę drożej."
+ },
+ {
+  "plik": "n_wygrana_siniaki",
+  "glos": "rysiek",
+  "tekst": "To był klient. Policzył siniaki i chce rabat."
+ },
+ {
+  "plik": "n_koniec_auto",
+  "glos": "rysiek",
+  "tekst": "Auto stoi, on puka, ludzie patrzą. Zostaw i znikaj."
+ },
+ {
+  "plik": "n_koniec_czas",
+  "glos": "rysiek",
+  "tekst": "Nie doczekali się. Teraz szukają jego i ciebie."
+ },
+ {
+  "plik": "t_ile",
+  "glos": "bagaznik",
+  "tekst": "Daleko jeszcze?!"
+ },
+ {
+  "plik": "t_umowa",
+  "glos": "bagaznik",
+  "tekst": "Nie tak się umawialiśmy!"
+ },
+ {
+  "plik": "t_place",
+  "glos": "bagaznik",
+  "tekst": "Ktoś mi za to zapłaci!"
+ },
+ {
+  "plik": "t_duszno",
+  "glos": "bagaznik",
+  "tekst": "Tu nie ma czym oddychać!"
+ },
+ {
+  "plik": "t_zona",
+  "glos": "bagaznik",
+  "tekst": "Moja żona cię znajdzie!"
+ },
+ {
+  "plik": "t_radio",
+  "glos": "bagaznik",
+  "tekst": "Ścisz to! Błagam!"
+ },
+ {
+  "plik": "t_dziura",
+  "glos": "bagaznik",
+  "tekst": "Kurwa, moja głowa!"
+ },
+ {
+  "plik": "t_glowa",
+  "glos": "bagaznik",
+  "tekst": "Patrz na drogę!"
+ },
+ {
+  "plik": "t_delikatnie",
+  "glos": "bagaznik",
+  "tekst": "Ja tu leżę, człowieku!"
+ },
+ {
+  "plik": "t_nareszcie",
+  "glos": "pasazer",
+  "tekst": "No nareszcie. Następnym razem biorę autobus."
+ },
+ {
+  "plik": "p_puka",
+  "glos": "radio",
+  "tekst": "Słyszysz? W tym aucie coś puka. Za nim!"
+ },
+ {
+  "plik": "p_za_szybko",
+  "glos": "radio",
+  "tekst": "A ten gdzie się tak spieszy? Za nim!"
  }
 ]

@@ -21,7 +21,7 @@ import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { SunLightNode } from 'three/addons/lights/SunLightNode.js';
 import { cityUniforms } from './tsl-materials.js';
-import { GANG, LOW, SAVER } from './quality.js';
+import { GANG, LOW, SAVER, NIGHT } from './quality.js';
 
 // js/lighting.js
 // Physically-Based Atmospheric Sky (Preetham SkyMesh + Beer-Powder Clouds),
@@ -66,6 +66,35 @@ const TIME_PRESETS = {
     skyExposure: 0.15,
     nightFactor: 0.88,
     lid: 0xb4b5ab
+  },
+  // 2.0 at night: no moon worth the name, the town's own glow under a brown lid; what light there is comes from the lamps
+  // (js/gang/night.js), the windows and the cars
+  noc: {
+    id: 'noc',
+    name: 'Noc · 2:13',
+    sunDir: sunFrom(150, 48),
+    sunColor: 0x8d9ab8,
+    sunIntensity: 1.1,
+    hemiSky: 0x55586a,
+    hemiGround: 0x3d352a,
+    hemiIntensity: 2.7,
+    skyTop: 0x0d0e13,
+    skyHorizon: 0x2b241c,
+    fogColor: 0x1a1710,
+    fogDensity: 0.0021,
+    interiorGlow: 1.55,
+    roadWetness: 0.95,
+    envIntensity: 0.7,
+    canyonBounce: 0.18,
+    turbidity: 4,
+    rayleigh: 1.5,
+    mieCoefficient: 0.004,
+    mieDirectionalG: 0.8,
+    cloudCoverage: 0.4,
+    cloudDensity: 0.4,
+    skyExposure: 0.02,
+    nightFactor: 0.92,
+    lid: 0x2a231b
   },
   autumn: {
     id: 'autumn',
@@ -381,7 +410,7 @@ class LightingSystem {
     // logarithmic split (the near cascade ends at ~far / 4). Keep far at 300 m at street level so the near cascade
     // stays sharp, and expand it with altitude (helicopter / observatory) so shadows reach all the way down to street level.
     const altitude = focusPos && Number.isFinite(focusPos.y) ? Math.max(0, focusPos.y) : 0;
-    if (GANG) { this.sunLight.shadow.camera.far = (LOW ? 130 : 210) * (this.shadowReach ?? 1); return; } // the haze hides the rest; shadowReach: js/governor.js
+    if (GANG) { this.sunLight.shadow.camera.far = (NIGHT ? (LOW ? 60 : 110) : LOW ? 130 : 210) * (this.shadowReach ?? 1); return; } // the haze hides the rest; shadowReach: js/governor.js
     this.sunLight.shadow.camera.far = Math.max(300, Math.min(720, 260 + altitude * 1.6));
   }
 }

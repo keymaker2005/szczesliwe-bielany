@@ -66,6 +66,54 @@ const JOB2 = {
   hold: 4.6, // s: nor rammed out of, so there is longer to get away from beside it
 };
 
+// A car with somebody in the boot, at night: from the blocks by Wólczyńska in Chomiczówka to where Wygon ends in the trees
+// of Las Młociński. Nothing to shoot; every knock is heard from behind
+const JOB3 = {
+  id: 'bagaznik', limit: 370,
+  start: { x: -2040.6, z: 70.9, heading: 2.522, foot: { x: -2036.4, z: 69.6, heading: 2.522 } },
+  car: { x: -2022, z: 44.8, heading: 2.522, paint: 0x3c4146, plate: 'WX 2026', keys: true },
+  drop: { x: -747, z: -2938, r: 11 },
+  men: [{ x: -737.5, z: -2943.5 }, { x: -739.5, z: -2949 }], // who waits there, and their car
+  theirs: { x: -730.5, z: -2949.5, heading: -0.97 },
+  posts: [{ x: -1547.1, z: -641.3, heading: -0.644 }, { x: -1180.9, z: -1701.7, heading: -0.635 }], // patrols standing at the kerb, facing you
+  pay: 1200, bruise: 40,
+  wear: 0.6, ram: 0.6,
+  heat: 54, copTop: 25.5, hold: 4.2,
+};
+
+// How loud the boot is, 0-100. A knock wakes him, and so does lying there quietly for long (fit: s); a slide and speeding keep him awake, a quiet drive lets him tire; the
+// radio drowns him for a few seconds and then has to wait. LOUD for long enough and somebody in a window calls the police
+const TRUNK = { loud: 55, heard: 7, fall: 4.2, fit: 24, radio: 7.5, wait: 17, slide: 4.5, fast: 23 };
+class Trunk {
+  constructor() { this.reset(); }
+  reset() { this.noise = 0; this.bruises = 0; this.radio = 0; this.wait = 0; this.heard = 0; this.calm = 0; }
+  knock(speed) {
+    if (speed < 2.5) return 0;
+    const p = clamp(9 + (speed - 2.5) * 4, 9, 46);
+    this.noise = Math.min(100, this.noise + p);
+    if (speed >= 4) this.bruises++; // less only wakes him
+    this.calm = 0;
+    return p;
+  }
+  play() { if (this.wait > 0) return false; this.radio = TRUNK.radio; this.wait = TRUNK.wait; return true; }
+  // audible outside the car
+  get loud() { return this.noise >= TRUNK.loud && this.radio <= 0; }
+  // true once somebody has heard enough
+  update(dt, { slip = 0, speed = 0 } = {}) {
+    this.radio = Math.max(0, this.radio - dt);
+    this.wait = Math.max(0, this.wait - dt);
+    if ((this.calm += dt) > TRUNK.fit) { this.calm = -Math.random() * 14; this.noise = Math.min(100, this.noise + 30 + Math.random() * 16); }
+    const rough = (slip > TRUNK.slide ? 13 : 0) + (speed > TRUNK.fast ? 4 : 0);
+    this.noise = clamp(this.noise + (rough || -TRUNK.fall * (this.radio > 0 ? 2 : 1)) * dt, 0, 100);
+    this.heard = this.loud ? this.heard + dt : Math.max(0, this.heard - dt * 0.6);
+    if (this.heard < TRUNK.heard) return false;
+    this.heard = 0;
+    return true;
+  }
+}
+// What makes a patrol at the kerb look up: d m from it, in its sight
+const suspects = ({ d, speed, loud, knocked = false }) => d < 42 && (speed > 17.5 || loud || knocked);
+
 // The pay: a hundred off per started minute late, the rest for the car's state
 function payFor({ late = 0, blacha = 100 }) {
   const fine = Math.ceil(Math.max(0, late) / 60) * 100;
@@ -73,13 +121,19 @@ function payFor({ late = 0, blacha = 100 }) {
 }
 
 // Where the jobs put things of their own: nobody parks, plants or leaves anything there (dressing.js, places.js)
-const KEPT = [[JOB2.car.x, JOB2.car.z, 7], [JOB2.start.x, JOB2.start.z, 7], [JOB2.start.foot.x, JOB2.start.foot.z, 3], [JOB2.owner.x, JOB2.owner.z, 2.5], [JOB2.garage.x, JOB2.garage.z, 11], [JOB2.garage.x + 6, JOB2.garage.z + 5, 6]];
+const KEPT = [[JOB2.car.x, JOB2.car.z, 7], [JOB2.start.x, JOB2.start.z, 7], [JOB2.start.foot.x, JOB2.start.foot.z, 3], [JOB2.owner.x, JOB2.owner.z, 2.5], [JOB2.garage.x, JOB2.garage.z, 11], [JOB2.garage.x + 6, JOB2.garage.z + 5, 6],
+  [JOB3.car.x, JOB3.car.z, 6], [JOB3.start.x, JOB3.start.z, 6], [JOB3.drop.x, JOB3.drop.z, 13], [JOB3.theirs.x, JOB3.theirs.z, 6], ...JOB3.posts.map((p) => [p.x, p.z, 6])];
 const kept = (x, z) => KEPT.some(([kx, kz, r]) => Math.abs(x - kx) < r && Math.abs(z - kz) < r);
 
 // For the car of the second job: twelve for every hundredth of it that is gone
 function payForCar({ late = 0, blacha = 100 }) {
   const fine = Math.ceil(Math.max(0, late) / 60) * 100;
   return Math.max(0, JOB2.pay - fine - Math.round(((100 - blacha) * 12) / 10) * 10);
+}
+
+// For whoever is in the boot: forty for every bruise
+function payForTrunk({ late = 0, bruises = 0 }) {
+  return Math.max(200, JOB3.pay - Math.ceil(Math.max(0, late) / 60) * 100 - bruises * JOB3.bruise);
 }
 
 const clock = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
@@ -96,4 +150,4 @@ function makeRoom(active, x, z, d, gap) {
   return far && fd > d + gap ? far : null;
 }
 
-export { clamp, knockDamage, CRIMES, Heat, hitChance, JOB, JOB2, payFor, payForCar, kept, clock, COOL_AFTER, wakeOrder, makeRoom };
+export { clamp, knockDamage, CRIMES, Heat, hitChance, JOB, JOB2, JOB3, TRUNK, Trunk, suspects, payFor, payForCar, payForTrunk, kept, clock, COOL_AFTER, wakeOrder, makeRoom };

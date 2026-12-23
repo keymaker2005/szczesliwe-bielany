@@ -12,6 +12,7 @@ import { drive, TUNE } from './drive.js';
 import { createKanciak, dent, SILVER } from './car-model.js';
 import { blocked } from './sight.js';
 import { clamp, knockDamage } from './rules.js';
+import { NIGHT } from '../quality.js';
 
 const MAX = 3;
 const TUNE_COP = { ...TUNE, top: 29, power: 9.6, yaw: 1.9, grip: 8.5 };
@@ -48,12 +49,19 @@ class Patrols {
       mesh.visible = false;
       scene.add(mesh);
       return {
-        i, mesh, body, wheels: w, type: 'patrol', active: false, position: new THREE.Vector3(0, -50, 0), heading: 0, speed: 0, vx: 0, vz: 0,
+        i, mesh, body, wheels: w, type: 'patrol', active: false, post: false, past: false, position: new THREE.Vector3(0, -50, 0), heading: 0, speed: 0, vx: 0, vz: 0,
         steerAngle: 0, yawRate: 0, angularVel: 0, slip: 0, hp: 100, track: solids ? solids.tracker() : null, stuck: 0, back: 0, routeAt: 0, route: null, k: 0, seen: false, sightAt: 0, spin: 0, down: false, downFor: 0,
       };
     });
     const on = new THREE.Color(0x2a6bff).multiplyScalar(3), off = new THREE.Color(0x0b1a40);
     this.lampColours = [on, off];
+    // at night their lamps light the street: the headlights of each, and the blue of the nearest on the walls
+    if (NIGHT) {
+      for (const p of this.list) { const s = new THREE.SpotLight(0xf4f1e4, 420, 34, 0.42, 0.8, 1.8); s.position.set(0, 0.75, 2.2); s.target.position.set(0, -0.4, 14); p.mesh.add(s, s.target); }
+      this.blue = new THREE.PointLight(0x2f62ff, 0, 38, 1.5);
+      this.blue.position.y = -500;
+      scene.add(this.blue);
+    }
     this.wanted = 0;
     this.hold = 0;
     this.catchHold = CATCH.hold;
@@ -61,10 +69,23 @@ class Patrols {
   }
 
   get active() { return this.list.filter((p) => p.active); }
-  get hunting() { return this.list.filter((p) => p.active && !p.down); }
+  get hunting() { return this.list.filter((p) => p.active && !p.down && !p.post); }
+  get posts() { return this.list.filter((p) => p.active && !p.down && p.post); }
+
+  // A patrol that stands at the kerb and watches the street until something makes it look up
+  stand({ x, z, heading }) {
+    const p = this.list.find((q) => !q.active);
+    if (!p) return null;
+    Object.assign(p, { active: true, post: true, past: false, down: false, downFor: 0, hp: 100, heading, speed: 0, vx: 0, vz: 0, yawRate: 0, angularVel: 0, steerAngle: 0, stuck: 0, back: 0, route: null, k: 2, routeAt: 0, seen: false, sightAt: 0 });
+    p.position.set(x, surfaceY(x, z), z);
+    p.mesh.visible = true;
+    this.place(p, 0);
+    return p;
+  }
+  wake(p) { p.post = false; p.routeAt = 0; }
 
   clear() {
-    for (const p of this.list) { p.active = false; p.mesh.visible = false; p.position.y = -50; }
+    for (const p of this.list) { p.active = p.post = false; p.mesh.visible = false; p.position.y = -50; }
     this.hold = 0;
     this.known = null;
   }
@@ -87,7 +108,7 @@ class Patrols {
       let k = 2;
       while (k + 1 < q.length && Math.hypot(q[k] - s.x, q[k + 1] - s.z) < 4) k += 2;
       Object.assign(p, {
-        active: true, down: false, downFor: 0, hp: 100, speed: 9, vx: 0, vz: 0, yawRate: 0, angularVel: 0, steerAngle: 0, stuck: 0, back: 0,
+        active: true, post: false, down: false, downFor: 0, hp: 100, speed: 9, vx: 0, vz: 0, yawRate: 0, angularVel: 0, steerAngle: 0, stuck: 0, back: 0,
         heading: Math.atan2(q[k] - s.x, q[k + 1] - s.z) || 0, route: q, k: 2, routeAt: 1.5, seen: false, sightAt: 0,
       });
       p.position.set(s.x, surfaceY(s.x, s.z), s.z);
@@ -132,6 +153,7 @@ class Patrols {
   hurt(p, points) {
     if (p.down) return;
     p.hp -= points;
+    p.post = false;
     if (p.hp <= 0) { p.down = true; p.downFor = 0; this.onDown(p); }
   }
 
@@ -201,7 +223,7 @@ class Patrols {
       if (!p.active) continue;
       const dx = player.position.x - p.position.x, dz = player.position.z - p.position.z, d = Math.hypot(dx, dz);
       const phase = Math.floor(elapsed * 7 + p.i) % 2;
-      p.body.lamps.forEach((l, i) => l.material.color.copy(this.lampColours[!p.down && this.wanted && (i + phase) % 2 ? 0 : 1]));
+      p.body.lamps.forEach((l, i) => l.material.color.copy(this.lampColours[!p.down && (p.post ? (i + Math.floor(elapsed * 1.6)) % 2 : this.wanted && (i + phase) % 2) ? 0 : 1]));
       p.sightAt -= dt;
       if (p.sightAt <= 0) { p.sightAt = 0.22; p.seen = d < 95 && !blocked(this.controllers, p.position, player.position); }
       if (p.down) {
@@ -210,10 +232,12 @@ class Patrols {
         if (d > 200 && p.downFor > 8) { p.active = false; p.mesh.visible = false; continue; }
         drive(p, { hand: true }, dt, TUNE_COP);
       } else {
-        if (p.seen) seen = true;
-        if (d > LOST || (this.active.filter((q) => !q.down).length > this.wanted && this.wanted && d > 60 && !p.seen) || (!this.wanted && d > 110 && !p.seen)) { p.active = false; p.mesh.visible = false; continue; }
+        if (p.post && this.wanted && p.seen) this.wake(p); // it hears the radio too
+        if (p.seen && !p.post) seen = true;
+        if (!p.post && (d > LOST || (this.hunting.length > this.wanted && this.wanted && d > 60 && !p.seen) || (!this.wanted && d > 110 && !p.seen))) { p.active = false; p.mesh.visible = false; continue; }
         const input = { throttle: 0, steer: 0, hand: false };
-        if (this.wanted) {
+        if (p.post) input.hand = true;
+        else if (this.wanted) {
           const to = this.aim(p, player, d, dt);
           const err = wrap(Math.atan2(to.x - p.position.x, to.z - p.position.z) - p.heading);
           input.steer = clamp(err * 2.1, -1, 1);
@@ -256,8 +280,14 @@ class Patrols {
         }
       }
       const slow = Math.hypot(player.wx, player.wz) < CATCH.speed;
-      if (!p.down && this.wanted && slow && d < CATCH.range && Math.abs(p.speed) < 4) near = true;
+      if (!p.down && !p.post && this.wanted && slow && d < CATCH.range && Math.abs(p.speed) < 4) near = true;
       this.place(p, dt);
+    }
+    if (this.blue) {
+      let best = null, bd = 90;
+      for (const p of this.active) { const d = Math.hypot(p.position.x - player.position.x, p.position.z - player.position.z); if (!p.down && (p.post || this.wanted) && d < bd) { bd = d; best = p; } }
+      if (best) this.blue.position.set(best.position.x, best.position.y + 1.9, best.position.z);
+      this.blue.intensity = best ? (best.post ? 60 : 170) * (0.25 + 0.75 * Math.abs(Math.sin(elapsed * (best.post ? 2.5 : 11)))) : 0;
     }
     this.seen = seen;
     if (seen) this.tip(player.position);

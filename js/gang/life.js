@@ -11,7 +11,7 @@ import { PersonCrowd, PersonRig, PersonRagdoll } from '../pedestrians.js';
 import { footing } from './people.js';
 import { wakeOrder, makeRoom } from './rules.js';
 import { surfaceY } from '../bridges.js';
-import { LOW } from '../quality.js';
+import { LOW, NIGHT } from '../quality.js';
 
 const MAX_PEOPLE = LOW ? 16 : 30, MAX_PIGEONS = 36, MAX_DOGS = 4, MAX_PAPER = 14, MAX_PRAMS = 6;
 const WAKE = 92, SLEEP = 128, CELL = 64;
@@ -37,7 +37,9 @@ class Life {
   // places: what buildPlaces gave back ({ spots, sites }); dressing: what buildDressing gave back ({ chimneys })
   constructor(scene, { places, dressing, controllers, fx, low = false }) {
     Object.assign(this, { controllers, fx, scene, low });
-    this.spots = [...(places?.spots || [])];
+    // at night: somebody at the night bus, a few under the stairs, a smoker; no prams, no children, no pigeons
+    const late = { klatka: 0.16, przystanek: 0.3, balkon: 0.5, sklep: 0.12 };
+    this.spots = (places?.spots || []).filter((s) => !NIGHT || rnd(s.x, s.z) < (late[s.t] || 0)).map((s) => ({ ...s, n: NIGHT ? Math.min(2, s.n) : s.n }));
     // someone by the benches and the bins of the dressing (js/gang/dressing.js)
     const near = (m, kind, p, off, turn) => {
       for (let i = 0; i + 15 < m.length; i += 16) {
@@ -47,13 +49,13 @@ class Life {
         this.spots.push({ t: kind, x: px, z: pz, y: footing(null, px, pz), yaw: yaw + turn, n: 1 });
       }
     };
-    near(dressing?.benches || [], 'lawka', 0.3, 1.1, 0);
+    near(dressing?.benches || [], 'lawka', NIGHT ? 0.05 : 0.3, 1.1, 0);
     near(dressing?.bins || [], 'smietnik', 0.12, 1.5, Math.PI);
     this.sites = places?.sites || { pigeons: [], dogs: [], manholes: [] };
     this.grid = new Map();
     for (const s of this.spots) { s.dead = false; s.on = false; bucket(this.grid, key(s.x, s.z)).push(s); }
     this.pigeonGrid = new Map();
-    for (const p of this.sites.pigeons) bucket(this.pigeonGrid, key(p[0], p[1])).push(p);
+    if (!NIGHT) for (const p of this.sites.pigeons) bucket(this.pigeonGrid, key(p[0], p[1])).push(p);
     this.steam = new Map();
     for (const p of this.sites.manholes) bucket(this.steam, key(p[0], p[1])).push(p);
     this.smoke = new Map();

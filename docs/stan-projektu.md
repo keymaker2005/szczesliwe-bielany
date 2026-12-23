@@ -1,6 +1,6 @@
 # Stan projektu (przekazanie sesji, 2026-10-26 po publikacji 1.0.1)
 
-## 2.0: gangsterska wersja, próba, dwa zlecenia (gałąź claude/bielany-2 z faza-5, od 2026-12-22)
+## 2.0: gangsterska wersja, próba, trzy zlecenia (gałąź claude/bielany-2 z faza-5, od 2026-12-22)
 - Decyzje autora z 2026-12-22: wygląd „brudno” (wariant B), strzelanie od razu, adres dopiero po próbach; do tego
   „zoptymalizuj grę” i „ulepsz jej grafikę, żeby była bardziej szczegółowa”. Koncepcja: https://claude.ai/artifact/4jC2eBFypxT6Jt5R51wAze
 - Próba: https://claude.ai/artifact/LYMRD4iJsxUEBsFmtjAzZe (prywatny artefakt). Po niej autor decyduje: rozwijamy albo kosz.
@@ -13,7 +13,7 @@
   pilot.js zakręty na trasie (jedno źródło dla głosu i strzałki), markers.js znaczniki, hud.js paski, dressing.js i places.js
   rzeczy dzielnicy, life.js ludzie i zwierzęta na chodnikach, car-model.js, fx.js, sounds.js; css/gang.css.
   Testy: gang, voices, solids, markers, governor, life. controllers.js: tylko dwa dodatkowe eksporty.
-- Głosy: glosy/*.mp4 (90 kwestii, lista.json; ElevenLabs v4 przez Higgsfield), test pilnuje zgodności nagrania z tekstem.
+- Głosy: glosy/*.mp4 (126 kwestii, lista.json; ElevenLabs v4 przez Higgsfield), test pilnuje zgodności nagrania z tekstem.
   Zmiana tekstu kwestii = nowe nagranie. Oryginały i obróbka: ~/skan-dane/bielany-2-glosy na MacBooku.
 - Nowa rzecz na ulicy: model w places.js + SEEN + solid() z bryłą taką, jak to, co widać; łamliwa dostaje soft i prop.
   Zasady taniego rysowania: komentarz na początku js/scene-culling.js.
@@ -33,7 +33,20 @@
   „Cudzy wóz”: auto spod bloku do garażu na Barcickiej, właściciel dzwoni po policję, każda rysa kosztuje, poniżej 35% złom.
 - Nawigacja w 2.0 nie prowadzi pod prąd (gps-route.js, against), a lekka rzecz (słupek, latarnia), o którą auto opiera się
   z gazem pół sekundy, ustępuje: inaczej można było utknąć w ciasnym miejscu na dobre.
-- Dalej, każdy krok za słowem autora: 2 „Bagażnik” (Chomiczówka nocą), 3 „Ogon”, 4 „Most”, 5 przygotowanie do pokazania.
+- Krok 2 planu (autor 23.12: „rób krok 2 «Bagażnik»”): trzecie zlecenie nocą, spod bloków przy Wólczyńskiej na koniec ul. Wygon
+  pod Lasem Młocińskim (4,1 km, 370 s). Pasek Hałas (rules.js Trunk): budzą go uderzenia, poślizg i długa cisza, spokojna jazda
+  usypia; w miejscu strzału jest radio (7,5 s zagłuszania, co 17 s). Za długo głośno = telefon na policję. Dwa patrole stoją
+  przy drodze (patrol.js stand / wake): ruszają, gdy w zasięgu 42 m jedzie się ponad 63 km/h, głośno albo po stłuczce. Każdy
+  siniak 40 zł. Na końcu wychodzi klient, nie porwany. Testy: tests/noc.test.mjs.
+- Miasto wczytuje się po kawałku na porę dnia (js/gang/worlds.js: dzień = zlecenia 1 i 2, noc = 3); przejście między nimi
+  przeładowuje stronę z numerem zlecenia i długiem w adresie (#zl=3&dlug=...), które gra po odczytaniu usuwa. Dzięki temu noc
+  zajmuje w silniku Safari tyle pamięci co dzień (ok. 1,0 GB). NIGHT i WORLD: js/quality.js.
+- Noc: preset „noc” (lighting.js, post-processing.js), okna w buildings.js, latarnie w js/gang/night.js (głowica i plama na
+  ziemi przy każdej, prawdziwe światło tylko przy 9 najbliższych, na telefonie 5), mniej aut i ludzi (traffic.js, life.js).
+- Błędy mapy znalezione przy tym kroku: przejazd pod Pułkową (-714,-2170) jest nieprzejezdny, bo wiadukt leży za nisko (noc
+  omija go: worlds.js closed; w 1.1 nadal tak jest); plac i litery przed Galerią Młociny leżą na jezdni (2.0 ich nie stawia,
+  1.1 bez zmian).
+- Dalej, każdy krok za słowem autora: 3 „Ogon”, 4 „Most”, 5 przygotowanie do pokazania.
 - Dźwięk na telefonie: js/gang/loud.js (gra także przy wyciszonym dzwonku; po przerwaniu wraca przy pierwszym dotknięciu;
   wyłącznik na ekranie startowym). Na prawdziwym iPhonie jeszcze niesprawdzone.
 - iPhone, czarny ekran (22.12, zrzuty autora): Safari traciło kartę przy pierwszej zmianie rozmiaru obrazu, bo

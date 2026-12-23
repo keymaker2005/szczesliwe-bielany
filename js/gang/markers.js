@@ -306,11 +306,13 @@ function createMarkers({ hud, surfaceY = null, camera }) {
       if ((g.prize ? !g.inPrize : foot && g.blacha > 0) && (g.stage === 'getin' || g.stage === 'drive' || g.stage === 'shake')) {
         const c = g.job.target(g);
         add('car', c.x, c.y + 2.5, c.z, 85, false, false, doorKey(c.x, c.z));
+      } else if (g.stage === 'open') {
+        if (!(g.openedAt > 0)) { const c = foot ? g.bootAt() : g.car.position; add('car', c.x, c.y + 2.1, c.z, 85, false, false, !!door); }
       } else if (foot && g.blacha <= 0 && !g.prize && g.stage !== 'talk' && g.stage !== 'fight' && g.stage !== 'loot') {
         if (car) add('car', car.x, (surfaceY ? surfaceY(car.x, car.z) : 0) + 2.4, car.z, 80, false, false, doorKey(car.x, car.z));
       } else if (!foot && door && g.blacha <= 0) add('car', g.car.position.x, g.car.position.y + 2.5, g.car.position.z, 85, false, false, true);
       else if (!foot && door && (g.stage === 'talk' || g.stage === 'loot')) add('car', g.car.position.x, g.car.position.y + 2.5, g.car.position.z, 85, false, false, true);
-      for (const p of g.patrols.list) if (p.active && !p.down) add('cop', p.position.x, p.position.y + 2.5, p.position.z, p.seen ? 95 : 70, p.seen, true);
+      for (const p of g.patrols.list) if (p.active && !p.down && (!p.post || Math.hypot(p.position.x - mx, p.position.z - mz) < 200)) add('cop', p.position.x, p.position.y + 2.5, p.position.z, p.seen ? 95 : 70, p.seen && !p.post, !p.post);
       for (const q of g.people.list) {
         if (!q.active || q.dead || q.kind !== 'gun') continue;
         const d = Math.hypot(q.x - mx, q.z - mz);
@@ -395,15 +397,15 @@ function createMarkers({ hud, surfaceY = null, camera }) {
     api.bend = next && next.distance < 400 ? (next.side > 0 ? 'l' : next.side < 0 ? 'r' : 'u') : '';
     api.bendAt = next ? next.distance : 0;
     // the buttons of a phone light up for what is worth pressing now
-    hud.hint('door', !!door && !(g.prize && foot && door.kind !== 'zlecenie' && !g.prizeLeft) && !!(g.stage === 'getin' || g.blacha <= 0 || g.stage === 'talk' || g.stage === 'loot' || foot));
-    hud.hint('fire', !!g.target && !over && g.stage !== 'talk');
+    hud.hint('door', !!door && !(g.prize && foot && door.kind !== 'zlecenie' && door.kind !== 'bagaznik' && !g.prizeLeft) && !!(g.stage === 'getin' || g.blacha <= 0 || g.stage === 'talk' || g.stage === 'loot' || g.stage === 'open' || foot));
+    hud.hint('fire', !over && (g.trunk ? g.trunk.noise > 40 && g.trunk.wait <= 0 : !!g.target && g.stage !== 'talk'));
   }
 
   // The blips for the corner map: patrols with where they look, gunmen, the bag, cars to take
   function listDots(g) {
     dn = 0;
     if (g.stage !== 'over') {
-      for (const p of g.patrols.list) if (p.active && !p.down) put('cop', p.position.x, p.position.z, p.heading, SEEN_RANGE, p.seen);
+      for (const p of g.patrols.list) if (p.active && !p.down && (!p.post || Math.hypot(p.position.x - g.me.position.x, p.position.z - g.me.position.z) < 260)) put('cop', p.position.x, p.position.z, p.heading, p.post ? 42 : SEEN_RANGE, p.seen && !p.post);
       for (const q of g.people.list) if (q.active && !q.dead && q.kind === 'gun' && (q.fight || Math.hypot(q.x - g.me.position.x, q.z - g.me.position.z) < 160)) put(q.boss ? 'boss' : 'gun', q.x, q.z, 0, 0, q.fight && q.seen);
       if (g.stage === 'loot' && g.bag.position.y > -10) put('bag', g.bag.position.x, g.bag.position.z);
       if (g.prize) { if (!g.inPrize) { const c = g.prizeAt(); put('car', c.x, c.z); } } else if (!g.inCar && g.blacha <= 0) { if (car) put('car', car.x, car.z); }

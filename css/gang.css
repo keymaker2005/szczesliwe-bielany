@@ -32,6 +32,7 @@ body.covered .g-hud { visibility: hidden; }
 .g-track i { transition: transform .12s linear; }
 .g-track s { background: #f3efe0; }
 .g-blacha i { background: #6fbf4a; } .g-skora i { background: #d9705c; } .g-paly i { background: var(--blue); }
+.g-halas i { background: #e8a23c; }
 .g-bar.low b { color: var(--red); } .g-bar.low i { background: var(--red); } .g-bar.low b, .g-bar.low i { animation: g-alarm .6s steps(2) infinite; }
 @keyframes g-alarm { 50% { opacity: .45; } }
 .g-eye { justify-self: end; width: 2em; height: 1.5em; overflow: visible; }
