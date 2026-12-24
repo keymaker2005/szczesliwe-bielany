@@ -147,18 +147,18 @@ function createHud({ minimap }) {
         }
         cover.replaceChildren(el('h1', '', 'Szczęśliwe Bielany'), el('p', 'g-motto', 'Zbrodnia trzyma ludzi krótko.'), ...(story ? [owed, list] : []), go1, keys,
           el('p', 'g-fine', 'Wersja próbna 2.0, cztery zlecenia. Przemoc i brzydkie słowa, od 16 lat. Ludzie, gangi i zdarzenia są zmyślone.'));
-        cover.className = 'g-cover on title';
+        cover.className = 'g-cover on title'; cover.scrollTop = 0;
         b.addEventListener('click', () => { cover.className = 'g-cover'; go(n); }, { once: true });
       });
     },
     // a word while the page loads another part of the city
-    wait(text) { cover.replaceChildren(el('p', 'g-card', text)); cover.className = 'g-cover on card'; },
+    wait(text) { cover.replaceChildren(el('p', 'g-card', text)); cover.className = 'g-cover on card'; cover.scrollTop = 0; },
     // shown(i): the card is up (its voice starts); gives back how many seconds it stays by itself
     async cards(list, shown = null) {
       for (const [i, text] of list.entries()) {
         await new Promise((go) => {
           cover.replaceChildren(el('p', 'g-card', text), el('span', 'g-next', 'dalej'));
-          cover.className = 'g-cover on card';
+          cover.className = 'g-cover on card'; cover.scrollTop = 0;
           const born = performance.now();
           const next = (e) => {
             if (e.type === 'keydown' && !['Enter', 'Space', 'KeyF'].includes(e.code)) return;
@@ -186,7 +186,7 @@ function createHud({ minimap }) {
           row.append(b);
         }
         cover.replaceChildren(el('h2', won ? 'won' : 'lost', head), el('p', 'g-motto', line), t, ...(note ? [el('p', 'g-keys', note)] : []), row);
-        cover.className = 'g-cover on end';
+        cover.className = 'g-cover on end'; cover.scrollTop = 0;
       });
     },
   };

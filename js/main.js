@@ -1038,7 +1038,7 @@ async function initApp() {
   // 2.0: what the game shows only later, a patrol or a gun, is hidden at first and so was left out of the shader
   // compile: its first appearance in play stalled the frame while the pipelines were built. Shown for the compile and
   // the warm-up frame (underground, behind the loading screen), hidden again after.
-  const cold = gang ? [...[...(gang.patrols?.list || []), ...(gang.tails?.list || [])].map((p) => p.mesh), gang.people?.playerGun, ...(gang.people?.list || []).map((p) => p.gun)].filter((o) => o && !o.visible) : [];
+  const cold = gang ? [...[...(gang.patrols?.list || []), ...(gang.tails?.list || [])].map((p) => p.mesh), gang.people?.playerGun, ...(gang.spares || []), ...(gang.people?.list || []).map((p) => p.gun)].filter((o) => o && !o.visible) : [];
   for (const o of cold) o.visible = true;
   // the web fonts change the buttons' widths once they arrive
   if (document.fonts) document.fonts.ready.then(placeModeIndicator);

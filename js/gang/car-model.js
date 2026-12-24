@@ -175,16 +175,30 @@ function createKanciak({ paint = PURPLE, roof = CREAM, plate = 'WX 0313', police
   return { group: g, brake, lamps, dentable: g.children.filter((o) => o.isMesh && o.geometry.attributes.position.count > 12) };
 }
 
-// A body in the look of a car of the traffic (js/traffic.js): its type and paint (linear RGB)
+// A body in the look of a car of the traffic (js/traffic.js): its type and paint (linear RGB). All bodies of a type
+// share one material, compiled while the game loads (`spares`): a material for each paint stopped the picture for half
+// a second at every theft
 function createStreetBody(type, paint) {
   const spec = BODY_SPECS[type] || BODY_SPECS.sedan;
-  const hex = new THREE.Color(paint[0], paint[1], paint[2]).getHex();
   const g = new THREE.Group();
-  const mat = createLoftedCarMaterial(spec, hex);
-  const m = new THREE.Mesh(buildCarGeometry(spec, false), mat);
+  const m = new THREE.Mesh(buildCarGeometry(spec, false), createLoftedCarMaterial(spec, 'own'));
+  const state = new THREE.Vector4(0, 0, 0, 0); // brake, left, right, police livery (a bare Vector4 has w = 1)
+  m.userData.paint = new THREE.Color(paint[0], paint[1], paint[2]);
+  m.userData.carState = state;
   m.castShadow = m.receiveShadow = true;
   g.add(m);
-  return { group: g, brake: null, carState: mat.userData.carState, dentable: [m] };
+  return { group: g, brake: null, carState: { value: state }, dentable: [m] };
+}
+
+// One body of each type for the shader compile behind the loading screen (js/main.js, `cold`); never seen in the game
+function spares(scene) {
+  return Object.keys(BODY_SPECS).map((type) => {
+    const g = createStreetBody(type, [0.5, 0.5, 0.5]).group;
+    g.position.y = -60;
+    g.visible = false;
+    scene.add(g);
+    return g;
+  });
 }
 
 // Push the vertices within `r` m of a knock inwards. The point and the normal (pointing out of the obstacle, into the
@@ -210,4 +224,4 @@ function dent(body, x, y, z, nx, nz, depth) {
   }
 }
 
-export { TAIL, PURPLE, SILVER, createKanciak, createStreetBody, dent, material, box, panels, textPlane };
+export { TAIL, PURPLE, SILVER, createKanciak, createStreetBody, spares, dent, material, box, panels, textPlane };

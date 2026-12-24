@@ -1006,10 +1006,13 @@ function createLoftedCarMaterial(spec, fixedColorHex = null) {
 
   const L = carLayout(spec);
   const cab = spec.cabin;
-  const fixed = fixedColorHex !== null;
+  const own = fixedColorHex === 'own'; // one material for many cars, each with its paint & state in its mesh's userData
+  const fixed = fixedColorHex !== null && !own;
   const stateUniform = fixed ? uniform(new THREE.Vector4(0, 0, 0, 0)) : null;
-  const state = fixed ? stateUniform : attribute('carState', 'vec4');
-  const paint = fixed ? color(fixedColorHex) : attribute('paintColor', 'vec3');
+  const state = own ? uniform(new THREE.Vector4()).onObjectUpdate(({ object }) => object.userData.carState)
+    : fixed ? stateUniform : attribute('carState', 'vec4');
+  const paint = own ? uniform(new THREE.Color()).onObjectUpdate(({ object }) => object.userData.paint)
+    : fixed ? color(fixedColorHex) : attribute('paintColor', 'vec3');
 
   const axleZ = float(spec.wheelZ);
   const wheelR = float(spec.wheelRadius);

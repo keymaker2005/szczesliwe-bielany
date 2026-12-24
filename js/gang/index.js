@@ -13,7 +13,7 @@ import { Debt, zl } from './debt.js';
 import { worldOf, readHash, hashFor } from './worlds.js';
 import { START_JOB, SAVER, WORLD } from '../quality.js';
 import { drive } from './drive.js';
-import { createKanciak, createStreetBody, dent, TAIL } from './car-model.js';
+import { createKanciak, createStreetBody, spares, dent, TAIL } from './car-model.js';
 import { createFx } from './fx.js';
 import { Patrols, wheels, wrap } from './patrol.js';
 import { Tails } from './tail.js';
@@ -31,6 +31,8 @@ import { beam } from './night.js';
 
 const GUN = { rate: 0.27, clip: 12, reload: 1.35, range: 62, person: 38, car: 11 };
 const CRUISE = 14.5; // m/s (52 km/h): with the traffic; faster only on the gas
+
+const footing = (c, x, z) => c.getGroundHeight(x, z, 'person', c.entities.person.position.y); // what the hero's feet stand on
 
 // Roadway all the way from one point to another: no kerb and no house between
 function openRoad(ax, az, bx, bz) {
@@ -88,6 +90,7 @@ class Gang {
       onShotAt: (p) => this.shotAt(p), onDead: (p) => this.dead(p),
     });
     this.bag = this.makeBag();
+    this.spares = spares(this.scene);
     this.props = new Map(); // the instanced sets of the street by the name of the thing, for hideProp
     this.scene.traverse((o) => { const k = o.isInstancedMesh && /^(?:Dressing|Places) ([\w ]+)$/.exec(o.name)?.[1]; if (k) (this.props.get(k) || this.props.set(k, []).get(k)).push(o); });
     this.events = [];
@@ -130,6 +133,23 @@ class Gang {
       car.mesh.add(beam());
     }
     c.updateCar = (dt) => this.driveCar(dt);
+    // 1.1 keeps everybody in the street: the bicycle with its rider and the helicopter stand by, and whoever is not
+    // played walks on. In 2.0 there is one hero, on foot or inside the car
+    const { cyclist, helicopter } = c.entities;
+    for (const o of [cyclist.mesh, cyclist.helmet, ...cyclist.riderCrowd.meshes, helicopter.mesh]) o.visible = false;
+    const { mesh, crowd, rig } = this.person;
+    c.poseCharacters = (dt) => {
+      const p = this.person.position, foot = !this.inCar;
+      mesh.visible = foot;
+      if (!foot) p.copy(car.position);
+      crowd.begin();
+      if (foot) {
+        const air = p.y - c.getGroundHeight(p.x, p.z, 'person', p.y);
+        rig.update(dt, p.x, p.z, this.person.heading, footing, c, air > 0.02 ? air : 0);
+        crowd.add(rig, 0);
+      }
+      crowd.end();
+    };
     const walk = c.updatePerson.bind(c);
     c.updatePerson = (dt) => {
       if (this.target && this.target.kind === 'gun') this.strafe(dt); else walk(dt);
