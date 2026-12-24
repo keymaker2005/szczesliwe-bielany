@@ -16,7 +16,7 @@ body.covered .g-hud { visibility: hidden; }
 .g-way { flex: none; width: 1.7em; height: 1.7em; fill: var(--yellow); }
 .g-words { flex: 1; min-width: 0; }
 .g-task { color: var(--ink); }
-.g-detail { margin-top: .15em; font-size: .875em; color: var(--yellow); font-variant-numeric: tabular-nums; }
+.g-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: .15em; font-size: .875em; color: var(--yellow); font-variant-numeric: tabular-nums; }
 .g-job.soon { background: rgba(38, 78, 176, .86); } .g-job.soon .g-way { fill: #fff; } .g-job.soon .g-detail { color: #fff; }
 .g-clock { flex: none; min-width: 2.6em; text-align: right; font-size: 1.55em; line-height: 1; color: var(--yellow); font-variant-numeric: tabular-nums; transform-origin: 100% 50%; }
 .g-clock.late { color: var(--red); }
@@ -108,11 +108,11 @@ body.gang.touch-enabled .g-hud { --m: .56; }
 .m-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .m-ico { position: absolute; left: calc(-26px * var(--m)); bottom: 0; width: calc(52px * var(--m)); height: calc(52px * var(--m)); overflow: visible; fill: currentColor; stroke: #000; stroke-width: 3.2px; stroke-linejoin: round; paint-order: stroke fill; }
 .m-pin, .m-edge { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; font-family: "Arial Black", "Archivo Black", Impact, sans-serif; color: var(--yellow); }
-[data-k=cop] { color: var(--blue); } [data-k=gun], [data-k=boss] { color: var(--red); }
+[data-k=cop] { color: var(--blue); } [data-k=gun], [data-k=boss], [data-k=tail] { color: var(--red); }
 /* a pin: the arrow stands on its anchor and bobs; cars get the biggest one */
 .m-pin .m-ico { animation: m-bob .7s ease-in-out infinite alternate; }
 .m-pin[data-k=car] .m-ico, .m-pin[data-k=goal] .m-ico { left: calc(-34px * var(--m)); width: calc(68px * var(--m)); height: calc(68px * var(--m)); }
-.m-pin[data-k=cop] .m-ico, .m-pin[data-k=gun] .m-ico { animation: none; }
+.m-pin[data-k=cop] .m-ico, .m-pin[data-k=tail] .m-ico, .m-pin[data-k=gun] .m-ico { animation: none; }
 .m-pin[data-k=boss] .m-ico { left: calc(-31px * var(--m)); width: calc(62px * var(--m)); height: calc(62px * var(--m)); }
 @keyframes m-bob { to { transform: translateY(calc(10px * var(--m))); } }
 .m-pin.seen .m-ico, .m-edge.seen .m-ico { animation: m-blink .28s steps(2) infinite; }

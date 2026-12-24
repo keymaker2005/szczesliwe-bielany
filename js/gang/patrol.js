@@ -39,11 +39,12 @@ function wheels(group) {
 }
 
 class Patrols {
-  constructor(scene, { controllers, traffic, fx, solids = null, onRam = () => {}, onDown = () => {}, onCrash = () => {} }) {
-    Object.assign(this, { controllers, traffic, fx, solids, onRam, onDown, onCrash });
-    this.list = Array.from({ length: MAX }, (_, i) => {
+  constructor(scene, { controllers, traffic, fx, solids = null, onRam = () => {}, onDown = () => {}, onCrash = () => {},
+    max = MAX, range = 95, make = (i) => createKanciak({ paint: SILVER, plate: `HPZ ${210 + i * 7}`, police: true }) }) {
+    Object.assign(this, { controllers, traffic, fx, solids, onRam, onDown, onCrash, range }); // range: m, how far they see
+    this.list = Array.from({ length: max }, (_, i) => {
       const mesh = new THREE.Group();
-      const body = createKanciak({ paint: SILVER, plate: `HPZ ${210 + i * 7}`, police: true });
+      const body = make(i);
       mesh.add(body.group);
       const w = wheels(mesh);
       mesh.visible = false;
@@ -66,6 +67,7 @@ class Patrols {
     this.hold = 0;
     this.catchHold = CATCH.hold;
     this.tune = TUNE_COP;
+    this.shaken = 0.9; // s one of them needs after a hit
   }
 
   get active() { return this.list.filter((p) => p.active); }
@@ -139,6 +141,9 @@ class Patrols {
     while (p.k + 3 < q.length && Math.hypot(q[p.k] - p.position.x, q[p.k + 1] - p.position.z) < reach) p.k += 2;
     return { x: q[p.k], z: q[p.k + 1], direct: false };
   }
+
+  // The speed (m/s) to go at, d m from a player who goes at `speed`
+  pace(p, to, d, speed) { return to.direct ? speed + (d > 14 ? 8 : 3.5) : 24; }
 
   // Where they last saw you, and then somewhere near it: out of sight they search instead of knowing
   // What a job asks of them: how long they need to arrest, how fast they go
@@ -223,9 +228,9 @@ class Patrols {
       if (!p.active) continue;
       const dx = player.position.x - p.position.x, dz = player.position.z - p.position.z, d = Math.hypot(dx, dz);
       const phase = Math.floor(elapsed * 7 + p.i) % 2;
-      p.body.lamps.forEach((l, i) => l.material.color.copy(this.lampColours[!p.down && (p.post ? (i + Math.floor(elapsed * 1.6)) % 2 : this.wanted && (i + phase) % 2) ? 0 : 1]));
+      p.body.lamps?.forEach((l, i) => l.material.color.copy(this.lampColours[!p.down && (p.post ? (i + Math.floor(elapsed * 1.6)) % 2 : this.wanted && (i + phase) % 2) ? 0 : 1]));
       p.sightAt -= dt;
-      if (p.sightAt <= 0) { p.sightAt = 0.22; p.seen = d < 95 && !blocked(this.controllers, p.position, player.position); }
+      if (p.sightAt <= 0) { p.sightAt = 0.22; p.seen = d < this.range && !blocked(this.controllers, p.position, player.position); }
       if (p.down) {
         p.downFor += dt;
         if (Math.random() < dt * 9) this.fx.puff(p.position.x + Math.sin(p.heading) * 1.7, p.position.y + 0.95, p.position.z + Math.cos(p.heading) * 1.7, { tone: 0.12, size: 0.5, grow: 1.4, dens: 0.4, life: 2.2, vy: 1.6 });
@@ -242,7 +247,7 @@ class Patrols {
           const err = wrap(Math.atan2(to.x - p.position.x, to.z - p.position.z) - p.heading);
           input.steer = clamp(err * 2.1, -1, 1);
           const pspeed = Math.hypot(player.wx, player.wz);
-          let want = to.direct ? pspeed + (d > 14 ? 8 : 3.5) : 24;
+          let want = this.pace(p, to, d, pspeed);
           want = Math.min(want, this.tune.top - Math.min(22, Math.abs(err) * 21));
           if (player.onFoot && d < 13) want = 0;
           if (to.direct && pspeed < 3 && d < 7) want = 0;
@@ -276,7 +281,7 @@ class Patrols {
           this.bang(p, t.x, t.z, t.nx, t.nz, t.speed);
           this.hurt(p, knockDamage(t.speed) * 1.5);
           this.onRam(p, t);
-          p.daze = 0.9; // a moment to get away after every hit
+          p.daze = this.shaken; // a moment to get away after every hit
         }
       }
       const slow = Math.hypot(player.wx, player.wz) < CATCH.speed;

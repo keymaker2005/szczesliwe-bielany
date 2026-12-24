@@ -71,7 +71,7 @@ function createHud({ minimap }) {
     if (was - now < 1 || was <= 0) return;
     b.ghost.animate([{ transform: `scaleX(${was / 100})` }, { transform: `scaleX(${was / 100})`, offset: 0.4 }, { transform: `scaleX(${now / 100})` }], { duration: 900, easing: 'ease-out' });
   };
-  const metres = (d) => (d < 30 ? Math.round(d) : Math.round(d / 10) * 10);
+  const metres = (d) => (d < 30 ? `${Math.round(d)} m` : d < 995 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`);
   let beat = 0; // the last half minute beats every second: two names of the animation, so that it starts again each time
 
   return {
@@ -90,8 +90,8 @@ function createHud({ minimap }) {
       if (subTimer <= 0.05 && queue.length) say(...queue.shift());
       const bl = Math.round(s.blacha), wasBlacha = cache.blacha ?? bl, quiet = s.noise == null, sk = Math.round(quiet ? s.skora : s.noise), wasSkora = cache.skora ?? sk, pa = Math.round(s.paly);
       if (ch('blacha', bl)) { blacha.fill.style.transform = `scaleX(${bl / 100})`; blacha.w.classList.toggle('low', bl < 30); lose(blacha, wasBlacha, bl); }
-      // the second bar is the man, or in the job at night how loud the boot is
-      if (ch('second', quiet)) { skora.name.textContent = quiet ? 'Skóra' : 'Hałas'; skora.w.classList.toggle('g-halas', !quiet); cache.skora = null; }
+      // the second bar is the man, or what the job is about: how loud the boot is, how sure they are of you
+      if (ch('second', quiet ? 'Skóra' : s.noiseName)) { skora.name.textContent = cache.second; skora.w.classList.toggle('g-halas', !quiet); cache.skora = null; }
       if (ch('skora', sk)) { skora.fill.style.transform = `scaleX(${sk / 100})`; if (quiet) lose(skora, wasSkora, sk); else skora.ghost.style.transform = 'scaleX(0)'; }
       if (ch('alarm', quiet ? sk < 30 : !!s.loud)) skora.w.classList.toggle('low', cache.alarm);
       if (ch('paly', pa)) paly.fill.style.transform = `scaleX(${pa / 100})`;
@@ -105,7 +105,9 @@ function createHud({ minimap }) {
       if (ch('warn', warn)) { time.classList.toggle('warn', warn > 0); time.style.animationName = warn ? 'g-tick-a' : ''; }
       if (ch('task', s.task)) { taskText.textContent = s.task; job.hidden = !s.task; }
       const near = s.bend === 'u' || (s.bend !== '' && s.bendAt < 130), turn = near || s.turn == null ? null : Math.round(s.turn / 4) * 4;
-      const text = s.bend === 'u' ? 'Zawróć' : s.bend ? `${s.dist} · w ${s.bend === 'l' ? 'lewo' : 'prawo'} za ${metres(s.bendAt)} m` : s.dist;
+      const side = s.bend === 'l' ? 'lewo' : 'prawo', street = s.onto ? ` · ${s.onto}` : '';
+      const text = s.bend === 'u' ? 'Zawróć' : !s.bend ? s.dist : s.bendAt > 400 ? `${s.dist} · prosto ${metres(s.bendAt)}`
+        : s.bendAt > 250 ? `${s.dist} · w ${side} za ${metres(s.bendAt)}` : s.bendAt < 15 ? `Teraz w ${side}${street}` : `w ${side} za ${metres(s.bendAt)}${street}`;
       if (ch('detail', text)) { detail.textContent = text; detail.hidden = !text; }
       if (ch('way', near ? s.bend : turn == null ? '' : 'up')) { way.svg.style.display = cache.way ? '' : 'none'; way.use.setAttribute('href', cache.way === 'up' ? '#m-up' : cache.way === 'u' ? '#m-uturn' : '#m-bend'); cache.rot = null; }
       const rot = cache.way === 'up' ? `rotate(${turn}deg)` : cache.way === 'l' ? 'scaleX(-1)' : 'none';
@@ -144,7 +146,7 @@ function createHud({ minimap }) {
           if (story.debt.begun) { const z = el('button', 'g-zero', 'Od zera'); z.type = 'button'; z.addEventListener('click', () => { story.debt.clear(); n = 0; mark(); say(); z.remove(); }); list.append(z); }
         }
         cover.replaceChildren(el('h1', '', 'Szczęśliwe Bielany'), el('p', 'g-motto', 'Zbrodnia trzyma ludzi krótko.'), ...(story ? [owed, list] : []), go1, keys,
-          el('p', 'g-fine', 'Wersja próbna 2.0, trzy zlecenia. Przemoc i brzydkie słowa, od 16 lat. Ludzie, gangi i zdarzenia są zmyślone.'));
+          el('p', 'g-fine', 'Wersja próbna 2.0, cztery zlecenia. Przemoc i brzydkie słowa, od 16 lat. Ludzie, gangi i zdarzenia są zmyślone.'));
         cover.className = 'g-cover on title';
         b.addEventListener('click', () => { cover.className = 'g-cover'; go(n); }, { once: true });
       });

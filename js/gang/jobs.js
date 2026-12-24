@@ -6,7 +6,7 @@
 //   shake   there, but with the police behind   talk, fight, loot   the end of the first job   open   of the third
 // g is the Gang (index.js). Nothing here draws or needs THREE.
 
-import { JOB, JOB2, JOB3, TRUNK, Trunk, suspects, payFor, payForCar, payForTrunk } from './rules.js';
+import { JOB, JOB2, JOB3, JOB4, Trunk, Trail, TRAIL, suspects, payFor, payForCar, payForTrunk, payForHome } from './rules.js';
 
 const away = (g, p) => Math.hypot(g.me.position.x - p.x, g.me.position.z - p.z);
 
@@ -243,6 +243,78 @@ const inTheBoot = {
   rows: (g) => [['Siniaki', String(g.trunk.bruises)]],
 };
 
-const JOBS = [threeMinutes, notYours, inTheBoot];
+// Home, with somebody behind. Nothing to deliver: the way is the easy part, coming to it alone is the job. Any car will do,
+// and another car is the best way out: they look for the old one
+const theTail = {
+  ...JOB4,
+  name: 'Ogon', second: 'Ogon',
+  cards: ['d_karta1', 'd_karta2', 'd_karta3'], first: 'd_auto',
+  goalName: 'Dom, Piaski',
+  goal: JOB4.drop,
+
+  reset(g) { g.trail = new Trail(); g.lastBody = g.body; g.openAt = 0; g.calm = 0; g.wave = 0; g.passed = 0; },
+  begin(g) { g.voices.say('d_auto'); },
+  took(g) {
+    if (g.stage === 'getin') g.setOff('d_start');
+    else if (g.body !== g.lastBody && g.trail.on && !g.tails.seen) { g.trail.swap(); g.voices.say('d_nowe'); }
+    g.lastBody = g.body;
+  },
+  target: (g) => g.car.position,
+
+  // n cars after you; ahead: they have been waiting on the way
+  send(g, n, ahead, wave = 1) {
+    g.tails.wanted = n; g.wave = wave; g.tails.open = false; g.openAt = JOB4.hide;
+    g.sendAt = 0; g.sendAhead = ahead;
+    g.trail.begin();
+    g.log('ogon', String(wave));
+  },
+  bolt(g) { if (!g.tails.open) { g.tails.open = true; g.voices.say('d_atak'); g.markers.event('banner', { key: 'run' }); } },
+
+  story(g, dt) {
+    if (g.stage !== 'drive') return;
+    const w = done(g), d = away(g, JOB4.drop), t = g.trail, speed = Math.abs(g.me.speed || 0), sees = g.tails.seen;
+    g.passed += dt;
+    if (g.wave === 0 && (w > JOB4.first || g.passed > JOB4.soon)) { this.send(g, 1, false); g.voices.say('d_ogon'); }
+    if (g.wave === 1 && !t.on && g.calm <= 0 && w > JOB4.second) { this.send(g, 1, true, 2); g.voices.say('d_drugi'); }
+    if (t.on) {
+      // on the road again when one has got too far behind
+      g.sendAt -= dt;
+      if (g.tails.hunting.length < g.tails.wanted && g.sendAt <= 0) g.sendAt = g.tails.spawn(g.probe(), { ahead: g.sendAhead }) ? 7 : 0.6;
+      if (sees) { g.openAt -= dt; if (g.openAt <= 0) this.bolt(g); }
+      if (t.value > 80) g.once(`turn${g.wave}`, () => g.voices.say('d_skrec'));
+      if (g.shots > 0) { g.once('shots', () => g.voices.say('d_strzal')); if (sees) this.bolt(g); }
+      if (d < JOB4.near && sees) { g.once('nothere', () => { g.voices.say('d_nie_tu'); g.markers.event('banner', { key: 'home' }); }); this.bolt(g); }
+      if (d < JOB4.yard && sees) return void g.fail('Znają adres.', 'd_koniec_dom', 'dom');
+      if (d < JOB4.yard && !sees && speed < 2) g.once('still', () => g.voices.say('d_schowaj'));
+      if (t.update(dt, { seen: sees, still: speed < 1, close: g.tails.close })) {
+        g.tails.wanted = 0; g.tails.open = false; g.calm = TRAIL.calm; g.log('zgubiony', String(t.lost));
+        g.voices.say(g.wave > 1 ? 'd_czysto' : t.lost > 1 ? 'd_cisza' : 'd_zgubiony');
+      }
+    } else if ((g.calm -= dt) <= 0 && sees && g.wave > 0) { t.begin(30); g.tails.wanted = 1; g.openAt = 12; } // drove into them again
+    if (w > 0.4) g.once('middle', () => g.voices.say('d_polowa'));
+    if (clock(g, 'd_koniec_czas')) return;
+    if (d < JOB4.near && g.heat.wanted) g.once('law', () => g.voices.say('d_paly'));
+    if (d < JOB4.drop.r && !t.on && !g.heat.wanted && speed < 2.2) { g.voices.say('d_klucze'); g.win(1900); }
+  },
+
+  task(g) {
+    const go = { x: JOB4.drop.x, z: JOB4.drop.z };
+    if (g.stage === 'getin') return { text: g.touch.available ? 'Wsiądź do auta' : 'Wsiądź do auta (F)', ...g.car.position };
+    if (g.stage !== 'drive') return { text: '', x: null };
+    const d = away(g, go);
+    if (!g.inCar) return { text: g.blacha > 0 ? 'Wracaj do auta albo weź inne' : 'Znajdź inne auto', x: g.blacha > 0 ? g.car.position.x : null, z: g.car.position.z };
+    if (g.blacha <= 0) return { text: 'Wysiądź i znajdź inne auto', x: null };
+    if (g.trail.on && d < JOB4.near) return g.tails.seen ? { text: 'Nie tu! Odciągnij ich od domu', x: null } : { text: 'Schowaj się, jeszcze krążą', ...go, far: true };
+    if (g.trail.on) return { text: g.tails.seen ? 'Zgub ogon' : 'Nie widzą cię. Oby tak dalej', ...go, far: true };
+    if (g.heat.wanted && d < JOB4.near) return { text: 'Zgub pały', x: null };
+    return { text: d < 45 ? 'Stań pod domem' : 'Wracaj do domu', ...go, far: true };
+  },
+
+  pay: (g) => payForHome({ late: -g.left0, blacha: g.blacha }),
+  won: (g) => (g.left0 < 0 ? 'r_wygrana_pozno' : g.shots > 0 ? 'd_wygrana_glosno' : 'd_wygrana'),
+  rows: (g) => [['Zgubieni', String(g.trail.lost)]],
+};
+
+const JOBS = [threeMinutes, notYours, inTheBoot, theTail];
 
 export { JOBS };

@@ -114,6 +114,42 @@ class Trunk {
 // What makes a patrol at the kerb look up: d m from it, in its sight
 const suspects = ({ d, speed, loud, knocked = false }) => d < 42 && (speed > 17.5 || loud || knocked);
 
+// Home from Słodowiec to Piaski in the fog of the morning, with somebody behind who must not learn where home is
+const JOB4 = {
+  id: 'ogon', limit: 290,
+  start: { x: 782.8, z: 781.7, heading: -0.189 },
+  drop: { x: -365.3, z: 1438.9, r: 11 }, // the block in Piaski
+  near: 150, // m from home: not with them
+  yard: 40, // m: from here they see which staircase
+  first: 0.2, second: 0.5, // shares of the way: the first car behind, the second one waiting ahead
+  soon: 34, // s: then he turns up wherever you are, the narrow lanes of the start behind you
+  hide: 38, // s before they stop hiding
+  pay: 900,
+  heat: 54, copTop: 26.5, tailTop: 24, hold: 3.8, // one patrol at most: there are others after you already
+};
+
+// How sure they are of you, 0-100: up while one of them sees you, down while none does, sooner for a car that stands
+// still somewhere. Right beside you they do not forget, seen or not. At nought they have lost you, and drive about `calm`
+// seconds before they could know you again
+const TRAIL = { rise: 40, fall: 12, still: 6, known: 14, met: 80, close: 22, beside: 12, calm: 6 };
+class Trail {
+  constructor() { this.on = false; this.met = false; this.value = 0; this.lost = 0; }
+  begin(value = 55) { this.on = true; this.met = false; this.value = Math.max(this.value, value); }
+  // another car while nobody looked: they are after the old one
+  swap() { if (this.on) this.value = Math.min(this.value, TRAIL.known); }
+  // true at the moment they lose you
+  update(dt, { seen = false, still = false, close = false } = {}) {
+    if (!this.on) return false;
+    if (seen && !this.met) { this.met = true; this.value = Math.max(this.value, TRAIL.met); }
+    if (!this.met) return false; // still on their way: nobody is lost before he has turned up
+    if (close && !seen) return false;
+    this.value = clamp(this.value + (seen ? TRAIL.rise : -(TRAIL.fall + (still ? TRAIL.still : 0))) * dt, 0, 100);
+    if (this.value > 0) return false;
+    this.on = false; this.lost++;
+    return true;
+  }
+}
+
 // The pay: a hundred off per started minute late, the rest for the car's state
 function payFor({ late = 0, blacha = 100 }) {
   const fine = Math.ceil(Math.max(0, late) / 60) * 100;
@@ -122,7 +158,8 @@ function payFor({ late = 0, blacha = 100 }) {
 
 // Where the jobs put things of their own: nobody parks, plants or leaves anything there (dressing.js, places.js)
 const KEPT = [[JOB2.car.x, JOB2.car.z, 7], [JOB2.start.x, JOB2.start.z, 7], [JOB2.start.foot.x, JOB2.start.foot.z, 3], [JOB2.owner.x, JOB2.owner.z, 2.5], [JOB2.garage.x, JOB2.garage.z, 11], [JOB2.garage.x + 6, JOB2.garage.z + 5, 6],
-  [JOB3.car.x, JOB3.car.z, 6], [JOB3.start.x, JOB3.start.z, 6], [JOB3.drop.x, JOB3.drop.z, 13], [JOB3.theirs.x, JOB3.theirs.z, 6], ...JOB3.posts.map((p) => [p.x, p.z, 6])];
+  [JOB3.car.x, JOB3.car.z, 6], [JOB3.start.x, JOB3.start.z, 6], [JOB3.drop.x, JOB3.drop.z, 13], [JOB3.theirs.x, JOB3.theirs.z, 6], ...JOB3.posts.map((p) => [p.x, p.z, 6]),
+  [JOB4.start.x, JOB4.start.z, 6], [JOB4.drop.x, JOB4.drop.z, 8]];
 const kept = (x, z) => KEPT.some(([kx, kz, r]) => Math.abs(x - kx) < r && Math.abs(z - kz) < r);
 
 // For the car of the second job: twelve for every hundredth of it that is gone
@@ -134,6 +171,11 @@ function payForCar({ late = 0, blacha = 100 }) {
 // For whoever is in the boot: forty for every bruise
 function payForTrunk({ late = 0, bruises = 0 }) {
   return Math.max(200, JOB3.pay - Math.ceil(Math.max(0, late) / 60) * 100 - bruises * JOB3.bruise);
+}
+
+// For getting home alone
+function payForHome({ late = 0, blacha = 100 }) {
+  return Math.max(0, JOB4.pay - Math.ceil(Math.max(0, late) / 60) * 100 - Math.round((100 - blacha) * 2 / 10) * 10);
 }
 
 const clock = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
@@ -150,4 +192,4 @@ function makeRoom(active, x, z, d, gap) {
   return far && fd > d + gap ? far : null;
 }
 
-export { clamp, knockDamage, CRIMES, Heat, hitChance, JOB, JOB2, JOB3, TRUNK, Trunk, suspects, payFor, payForCar, payForTrunk, kept, clock, COOL_AFTER, wakeOrder, makeRoom };
+export { clamp, knockDamage, CRIMES, Heat, hitChance, JOB, JOB2, JOB3, JOB4, TRUNK, Trunk, TRAIL, Trail, suspects, payFor, payForCar, payForTrunk, payForHome, kept, clock, COOL_AFTER, wakeOrder, makeRoom };

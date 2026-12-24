@@ -54,7 +54,7 @@ import { GestureWheel } from './gestures.js';
 import { SharedTaxi } from './shared-taxi.js';
 import { SharedCalls } from './shared-calls.js';
 
-import { GANG, LOW, SAVER, NIGHT, pixelRatio, quality } from './quality.js';
+import { GANG, LOW, SAVER, NIGHT, WORLD, pixelRatio, quality } from './quality.js';
 import { watchPicture, rescue, freeCanvases } from './rescue.js';
 import { Governor } from './governor.js';
 import { chunkStatic, freeze, mergeStatic } from './static-chunks.js';
@@ -1027,7 +1027,7 @@ async function initApp() {
   // Initialize the UI and chase camera around the restored player, or the default taxi on a first visit.
   selectMode(controllerManager.activeMode);
   selectCamera('chase', true);
-  selectTime(NIGHT ? 'noc' : GANG ? 'brud' : 'autumn');
+  selectTime(GANG ? WORLD.look : 'autumn');
   if (GANG) {
     gang = new Gang({ scene, controllers: controllerManager, cameras: cameraSystem, traffic: trafficSystem, audio: audioSystem, map: mapSystem, touch: touchControls, marker: missionMarker, trees: streetDetails.trees, poles: streetDetails.audioSignals, night: NIGHT ? new NightLights(scene, dressing.lamps) : null });
     globalThis.bielany.gang = gang;
@@ -1038,7 +1038,7 @@ async function initApp() {
   // 2.0: what the game shows only later, a patrol or a gun, is hidden at first and so was left out of the shader
   // compile: its first appearance in play stalled the frame while the pipelines were built. Shown for the compile and
   // the warm-up frame (underground, behind the loading screen), hidden again after.
-  const cold = gang ? [...(gang.patrols?.list || []).map((p) => p.mesh), gang.people?.playerGun, ...(gang.people?.list || []).map((p) => p.gun)].filter((o) => o && !o.visible) : [];
+  const cold = gang ? [...[...(gang.patrols?.list || []), ...(gang.tails?.list || [])].map((p) => p.mesh), gang.people?.playerGun, ...(gang.people?.list || []).map((p) => p.gun)].filter((o) => o && !o.visible) : [];
   for (const o of cold) o.visible = true;
   // the web fonts change the buttons' widths once they arrive
   if (document.fonts) document.fonts.ready.then(placeModeIndicator);

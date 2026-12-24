@@ -29,6 +29,7 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 // Keep exposure restrained for ACES; stronger bloom stays selective so midtones retain their contrast.
 const LOOKS = {
   brud:     { exposure: 1.02, contrast: 1.17, saturation: 0.62, balance: [1.03, 1.005, 0.92], bloom: 0.08, threshold: 1.60 },
+  mgla:     { exposure: 0.98, contrast: 1.12, saturation: 0.55, balance: [0.985, 1.00, 1.01], bloom: 0.16, threshold: 1.35 },
   noc:      { exposure: 1.32, contrast: 1.04, saturation: 0.80, balance: [1.02, 1.00, 0.96], bloom: 0.34, threshold: 1.15 },
   autumn:   { exposure: 1.03, contrast: 1.10, saturation: 1.10, balance: [1.05, 1.00, 0.94], bloom: 0.18, threshold: 1.30 },
   golden:   { exposure: 1.04, contrast: 1.12, saturation: 1.08, balance: [1.045, 1.00, 0.955], bloom: 0.24, threshold: 1.20 },

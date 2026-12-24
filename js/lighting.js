@@ -67,6 +67,34 @@ const TIME_PRESETS = {
     nightFactor: 0.88,
     lid: 0xb4b5ab
   },
+  // 2.0 before seven in the morning: fog down on the streets, a flat white light without a sun
+  mgla: {
+    id: 'mgla',
+    name: 'Mgła · 6:20',
+    sunDir: sunFrom(125, 30),
+    sunColor: 0xdfe3e6,
+    sunIntensity: 1.5,
+    hemiSky: 0xc3cacf,
+    hemiGround: 0x74716a,
+    hemiIntensity: 1.75,
+    skyTop: 0xa9b1b5,
+    skyHorizon: 0xc6cac9,
+    fogColor: 0xbfc4c3,
+    fogDensity: 0.0048,
+    interiorGlow: 0.95,
+    roadWetness: 0.6,
+    envIntensity: 0.7,
+    canyonBounce: 0.45,
+    turbidity: 14,
+    rayleigh: 0.9,
+    mieCoefficient: 0.012,
+    mieDirectionalG: 0.84,
+    cloudCoverage: 0.6,
+    cloudDensity: 0.5,
+    skyExposure: 0.15,
+    nightFactor: 0.94,
+    lid: 0xb3b8b8
+  },
   // 2.0 at night: no moon worth the name, the town's own glow under a brown lid; what light there is comes from the lamps
   // (js/gang/night.js), the windows and the cars
   noc: {

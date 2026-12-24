@@ -25,36 +25,6 @@
   "tekst": "Trzy minuty. Potem dzwonię do twojej matki."
  },
  {
-  "plik": "r_lewo",
-  "glos": "rysiek",
-  "tekst": "Zaraz w lewo."
- },
- {
-  "plik": "r_lewo_teraz",
-  "glos": "rysiek",
-  "tekst": "Teraz! W lewo!"
- },
- {
-  "plik": "r_prawo",
-  "glos": "rysiek",
-  "tekst": "Zaraz w prawo."
- },
- {
-  "plik": "r_prawo_teraz",
-  "glos": "rysiek",
-  "tekst": "Teraz! W prawo!"
- },
- {
-  "plik": "r_prosto",
-  "glos": "rysiek",
-  "tekst": "Prosto i nie kombinuj."
- },
- {
-  "plik": "r_zawroc",
-  "glos": "rysiek",
-  "tekst": "Nie w tę stronę. Zawracaj."
- },
- {
   "plik": "r_polowa",
   "glos": "rysiek",
   "tekst": "Połowa drogi. Nie zwalniaj."
@@ -628,5 +598,135 @@
   "plik": "p_za_szybko",
   "glos": "radio",
   "tekst": "A ten gdzie się tak spieszy? Za nim!"
+ },
+ {
+  "plik": "d_karta1",
+  "glos": "rysiek",
+  "tekst": "Dziś nic nie wozisz. Dziś wracasz do domu."
+ },
+ {
+  "plik": "d_karta2",
+  "glos": "rysiek",
+  "tekst": "Od rana ktoś o ciebie pyta. Nie w mundurze."
+ },
+ {
+  "plik": "d_karta3",
+  "glos": "rysiek",
+  "tekst": "Dojedziesz sam, skreślam dziewięć stów. Przywieziesz ich pod dom, to już nie masz domu."
+ },
+ {
+  "plik": "d_auto",
+  "glos": "rysiek",
+  "tekst": "Auto stoi na Słodowcu. Wsiadaj i patrz w lusterka."
+ },
+ {
+  "plik": "d_start",
+  "glos": "rysiek",
+  "tekst": "Na Piaski. Spokojnie, jakbyś wracał z pracy."
+ },
+ {
+  "plik": "d_ogon",
+  "glos": "rysiek",
+  "tekst": "Czarne auto za tobą. Wczoraj stało pod moim blokiem."
+ },
+ {
+  "plik": "d_skrec",
+  "glos": "rysiek",
+  "tekst": "Skręcaj w osiedle. Zgubisz ich między blokami."
+ },
+ {
+  "plik": "d_atak",
+  "glos": "rysiek",
+  "tekst": "Już się nie chowają. Gaz!"
+ },
+ {
+  "plik": "d_zgubiony",
+  "glos": "rysiek",
+  "tekst": "Nie widać ich. Teraz do domu."
+ },
+ {
+  "plik": "d_cisza",
+  "glos": "bohater",
+  "tekst": "Zostali na światłach."
+ },
+ {
+  "plik": "d_drugi",
+  "glos": "rysiek",
+  "tekst": "Jest drugi. Ten czekał na Piaskach."
+ },
+ {
+  "plik": "d_czysto",
+  "glos": "rysiek",
+  "tekst": "Czysto. Do domu, zanim zawrócą."
+ },
+ {
+  "plik": "d_nie_tu",
+  "glos": "rysiek",
+  "tekst": "Nie z nimi! Miń dom i jedź dalej!"
+ },
+ {
+  "plik": "d_schowaj",
+  "glos": "rysiek",
+  "tekst": "Stój i zgaś światła. Jeszcze krążą."
+ },
+ {
+  "plik": "d_nowe",
+  "glos": "bohater",
+  "tekst": "Nowe auto. Tego nie znają."
+ },
+ {
+  "plik": "d_rozbity",
+  "glos": "bohater",
+  "tekst": "Ten już za mną nie pojedzie."
+ },
+ {
+  "plik": "d_strzal",
+  "glos": "rysiek",
+  "tekst": "Strzelasz pod oknami? Zaraz będą i pały."
+ },
+ {
+  "plik": "d_paly",
+  "glos": "rysiek",
+  "tekst": "Z pałami pod klatkę? Sąsiadka ma oczy. Zgub ich."
+ },
+ {
+  "plik": "d_polowa",
+  "glos": "rysiek",
+  "tekst": "Połowa. Nie patrz na nich, patrz na drogę."
+ },
+ {
+  "plik": "d_klucze",
+  "glos": "bohater",
+  "tekst": "Klucze. Drzwi. Oba zamki."
+ },
+ {
+  "plik": "d_wygrana",
+  "glos": "rysiek",
+  "tekst": "Jesteś w domu. Nie zapalaj światła."
+ },
+ {
+  "plik": "d_wygrana_glosno",
+  "glos": "rysiek",
+  "tekst": "Jesteś w domu. Słyszało cię pół Piasków."
+ },
+ {
+  "plik": "d_koniec_dom",
+  "glos": "rysiek",
+  "tekst": "Znają adres. Pakuj się, masz pięć minut."
+ },
+ {
+  "plik": "d_koniec_zlapany",
+  "glos": "rysiek",
+  "tekst": "Nie odbierasz. Znaczy, siedzisz już u nich."
+ },
+ {
+  "plik": "d_koniec_czas",
+  "glos": "rysiek",
+  "tekst": "Za długo krążysz. Do domu już nie jedź, oni tam są."
+ },
+ {
+  "plik": "d_obcy",
+  "glos": "obcy",
+  "tekst": "Wysiadaj. Pogadamy u nas."
  }
 ]

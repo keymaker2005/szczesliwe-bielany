@@ -1,6 +1,6 @@
 # Stan projektu (przekazanie sesji, 2026-10-26 po publikacji 1.0.1)
 
-## 2.0: gangsterska wersja, próba, trzy zlecenia (gałąź claude/bielany-2 z faza-5, od 2026-12-22)
+## 2.0: gangsterska wersja, próba, cztery zlecenia (gałąź claude/bielany-2 z faza-5, od 2026-12-22)
 - Decyzje autora z 2026-12-22: wygląd „brudno” (wariant B), strzelanie od razu, adres dopiero po próbach; do tego
   „zoptymalizuj grę” i „ulepsz jej grafikę, żeby była bardziej szczegółowa”. Koncepcja: https://claude.ai/artifact/4jC2eBFypxT6Jt5R51wAze
 - Próba: https://claude.ai/artifact/LYMRD4iJsxUEBsFmtjAzZe (prywatny artefakt). Po niej autor decyduje: rozwijamy albo kosz.
@@ -13,7 +13,7 @@
   pilot.js zakręty na trasie (jedno źródło dla głosu i strzałki), markers.js znaczniki, hud.js paski, dressing.js i places.js
   rzeczy dzielnicy, life.js ludzie i zwierzęta na chodnikach, car-model.js, fx.js, sounds.js; css/gang.css.
   Testy: gang, voices, solids, markers, governor, life. controllers.js: tylko dwa dodatkowe eksporty.
-- Głosy: glosy/*.mp4 (126 kwestii, lista.json; ElevenLabs v4 przez Higgsfield), test pilnuje zgodności nagrania z tekstem.
+- Głosy: glosy/*.mp4 (152 kwestie, lista.json; ElevenLabs v4 przez Higgsfield), test pilnuje zgodności nagrania z tekstem.
   Zmiana tekstu kwestii = nowe nagranie. Oryginały i obróbka: ~/skan-dane/bielany-2-glosy na MacBooku.
 - Nowa rzecz na ulicy: model w places.js + SEEN + solid() z bryłą taką, jak to, co widać; łamliwa dostaje soft i prop.
   Zasady taniego rysowania: komentarz na początku js/scene-culling.js.
@@ -46,7 +46,18 @@
 - Błędy mapy znalezione przy tym kroku: przejazd pod Pułkową (-714,-2170) jest nieprzejezdny, bo wiadukt leży za nisko (noc
   omija go: worlds.js closed; w 1.1 nadal tak jest); plac i litery przed Galerią Młociny leżą na jezdni (2.0 ich nie stawia,
   1.1 bez zmian).
-- Dalej, każdy krok za słowem autora: 3 „Ogon”, 4 „Most”, 5 przygotowanie do pokazania.
+- Krok 3 planu (autor 23.12: „Zlecam”): czwarte zlecenie „Ogon”, mglisty poranek, ze Słodowca na Piaski (ok. 2 km, 290 s).
+  Nic nie wozisz: masz wrócić do domu sam. Czarne auto (js/gang/tail.js, jazda patroli z patrol.js) najpierw trzyma się 24-38 m
+  za graczem, pojawia się po ok. 20% drogi, po 38 s widoczności, po strzale albo blisko domu rusza na niego; za połową drogi czeka drugie (zawsze jedno naraz, wolniejsze od gracza na prostej: 86 km/h). Pasek Ogon
+  (rules.js Trail): rośnie, gdy cię widzą, spada poza ich wzrokiem, szybciej na postoju; przesiadka, gdy nie patrzą, zbija go
+  prawie do zera; gdy stoją bliżej niż 22 m, nie spada; po zgubieniu przez 6 s nie poznają gracza. Dom z nimi na oczach (40 m) = porażka. Trzeci kawałek miasta: worlds.js „poranek”, preset „mgla”.
+  Testy: tests/ogon.test.mjs.
+- Nawigacja (autor 23.12, z iPhone'a: „mapa pokazuje punkt w punkcie prostym… normalną nawigację, a lektora wyłączyć”): mapa
+  w rogu liczyła własną trasę (tylko zgodnie z kierunkiem ruchu) i gdy jej nie było, kreśliła prostą do celu; nocą na telefonie prawie wszędzie.
+  Teraz jedna trasa (js/gang/pilot.js) dla paska i mapy; mapa 2.0 to js/gang/nav-map.js: kierunek jazdy w górę, biała strzałka na
+  najbliższym skręcie, w pasku nazwa ulicy. Lektor skrętów usunięty z kodu i z glosy/ (6 nagrań). findRoute ma facing: po minięciu
+  skrętu prowadzi dalej, zawraca, gdy to dużo krócej. Mapa 1.1 bez zmian.
+- Dalej, każdy krok za słowem autora: 4 „Most”, 5 przygotowanie do pokazania.
 - Dźwięk na telefonie: js/gang/loud.js (gra także przy wyciszonym dzwonku; po przerwaniu wraca przy pierwszym dotknięciu;
   wyłącznik na ekranie startowym). Na prawdziwym iPhonie jeszcze niesprawdzone.
 - iPhone, czarny ekran (22.12, zrzuty autora): Safari traciło kartę przy pierwszej zmianie rozmiaru obrazu, bo

@@ -29,7 +29,7 @@ test('the street under Pułkowa is closed, that one only, and the way goes over 
 });
 
 test('the address: which job to load, the light form kept, the debt carried over once', () => {
-  assert.equal(jobFrom('', null), 0); assert.equal(jobFrom('#lekko', null), 0); assert.equal(jobFrom('', '{"next":2}'), 2); assert.equal(jobFrom('', '{"next":3}'), 2);
+  assert.equal(jobFrom('', null), 0); assert.equal(jobFrom('#lekko', null), 0); assert.equal(jobFrom('', '{"next":2}'), 2); assert.equal(jobFrom('', '{"next":3}'), 3); assert.equal(jobFrom('', '{"next":4}'), 3);
   assert.equal(jobFrom('#zl=2', '{"next":2}'), 1); assert.equal(jobFrom('#zl=9', '{broken'), 0); assert.equal(jobFrom('#zl=1.5'), 0);
   const d = new Debt(null, 3); d.won(0, 800); d.failed(); d.won(1, 700);
   const h = `#${hashFor(2, { debt: d.pack(), saver: true })}`;

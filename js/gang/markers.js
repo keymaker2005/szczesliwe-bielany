@@ -50,7 +50,7 @@ const eyeState = (wanted, seen, lostFor) => (wanted ? (seen ? 'seen' : 'search')
 // A word in the middle of the screen (two at most) and its colour, only for what turns the job round; what to do at any
 // moment stands in the line at the top
 const BANNERS = {
-  shake: ['ZGUB PAŁY', 'b'], fight: ['STRZELAJ', 'r'], run: ['UCIEKAJ', 'b'], wreck: ['WRAK', 'r'], late: ['PO CZASIE', 'r'],
+  shake: ['ZGUB PAŁY', 'b'], fight: ['STRZELAJ', 'r'], run: ['UCIEKAJ', 'b'], wreck: ['WRAK', 'r'], late: ['PO CZASIE', 'r'], home: ['NIE TU', 'r'],
 };
 const bannerFor = (key) => BANNERS[key] || null;
 
@@ -78,20 +78,21 @@ function project(cam, x, y, z, w, h, out) {
 // ---------------------------------------------------------------------------------------------- the map blips
 // Called by the city map (js/city-map.js) for every dot that carries `draw`: o = { kind, ang, range, blink, ... }.
 // x, y in map pixels from the centre; edge: the blip is beyond the map and sits on its rim, scale: map pixels per metre
-const BLIP = { cop: '#3d7bff', gun: '#ec3b2b', boss: '#ec3b2b', bag: '#efe04a', car: '#efe04a' };
+const BLIP = { cop: '#3d7bff', tail: '#ec3b2b', gun: '#ec3b2b', boss: '#ec3b2b', bag: '#efe04a', car: '#efe04a' };
 function drawBlip(ctx, x, y, o, scale, edge, mapW) {
   const k = mapW < 150 ? 1.5 : 1.15, col = BLIP[o.kind] || '#fff';
   const on = !o.blink || Math.floor(performance.now() / 180) % 2 === 0;
-  if (o.kind === 'cop' && !edge && o.range) {
+  if ((o.kind === 'cop' || o.kind === 'tail') && !edge && o.range) {
     // the sight cone: where a patrol would see you
     const a = Math.atan2(Math.cos(o.ang), Math.sin(o.ang)), r = o.range * scale;
-    ctx.fillStyle = on ? 'rgba(61,123,255,0.34)' : 'rgba(61,123,255,0.14)';
+    const c = o.kind === 'tail' ? '236,59,43' : '61,123,255';
+    ctx.fillStyle = `rgba(${c},${on ? 0.34 : 0.14})`;
     ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, r, a - 0.55, a + 0.55); ctx.closePath(); ctx.fill();
   }
   ctx.fillStyle = '#000';
-  if (o.kind === 'cop' || o.kind === 'gun' || o.kind === 'boss') {
+  if (o.kind === 'cop' || o.kind === 'tail' || o.kind === 'gun' || o.kind === 'boss') {
     // a triangle pointing where it goes (cop) or a plain one (gunman); the rim ones are bigger and outlined
-    const s = (edge ? 6.2 : o.kind === 'boss' ? 6.4 : 5) * k, a = o.kind === 'cop' ? Math.atan2(Math.cos(o.ang), Math.sin(o.ang)) : -Math.PI / 2;
+    const s = (edge ? 6.2 : o.kind === 'boss' ? 6.4 : 5) * k, a = o.kind === 'cop' || o.kind === 'tail' ? Math.atan2(Math.cos(o.ang), Math.sin(o.ang)) : -Math.PI / 2;
     ctx.save(); ctx.translate(x, y); ctx.rotate(a);
     ctx.beginPath(); ctx.moveTo(s + 1.6, 0); ctx.lineTo(-s * 0.8 - 1.2, s * 0.9 + 1.4); ctx.lineTo(-s * 0.8 - 1.2, -s * 0.9 - 1.4); ctx.closePath(); ctx.fill();
     ctx.fillStyle = on ? col : '#fff';
@@ -313,6 +314,7 @@ function createMarkers({ hud, surfaceY = null, camera }) {
       } else if (!foot && door && g.blacha <= 0) add('car', g.car.position.x, g.car.position.y + 2.5, g.car.position.z, 85, false, false, true);
       else if (!foot && door && (g.stage === 'talk' || g.stage === 'loot')) add('car', g.car.position.x, g.car.position.y + 2.5, g.car.position.z, 85, false, false, true);
       for (const p of g.patrols.list) if (p.active && !p.down && (!p.post || Math.hypot(p.position.x - mx, p.position.z - mz) < 200)) add('cop', p.position.x, p.position.y + 2.5, p.position.z, p.seen ? 95 : 70, p.seen && !p.post, !p.post);
+      if (g.trail?.on) for (const p of g.tails.hunting) add('tail', p.position.x, p.position.y + 2.5, p.position.z, p.seen ? 96 : 72, p.seen, true);
       for (const q of g.people.list) {
         if (!q.active || q.dead || q.kind !== 'gun') continue;
         const d = Math.hypot(q.x - mx, q.z - mz);
@@ -343,7 +345,7 @@ function createMarkers({ hud, surfaceY = null, camera }) {
         for (let i = 0; i < pi; i++) if (pins[i].kind === c.kind && Math.abs(pins[i].x - c.sx) < 44 && Math.abs(pins[i].y - c.sy) < 48) { twin = true; break; }
         if (twin) continue;
         const p = pins[pi++];
-        const name = c.kind === 'car' ? 'down' : c.kind === 'cop' || c.kind === 'gun' ? 'tri' : c.kind === 'boss' ? 'boss' : c.kind === 'bag' ? 'coin' : 'down';
+        const name = c.kind === 'car' ? 'down' : c.kind === 'cop' || c.kind === 'tail' || c.kind === 'gun' ? 'tri' : c.kind === 'boss' ? 'boss' : c.kind === 'bag' ? 'coin' : 'down';
         kindOf(p, c.kind, name);
         const s = c.kind === 'car' || c.kind === 'bag' ? clamp(1.5 - c.d / 90, 0.85, 1.3) : clamp(1.35 - c.d / 140, 0.62, 1.15);
         place(p, Math.round(c.sx), Math.round(c.sy), Math.round(s * 20) / 20, null, c.kind === 'goal' ? metres(c.d) : '');
@@ -392,9 +394,9 @@ function createMarkers({ hud, surfaceY = null, camera }) {
     }
     if (reload.el.hidden === rl) reload.el.hidden = !rl;
 
-    // ---- the next turn, for the line of the job at the top (hud.js): the bend the co-driver reads out (js/gang/pilot.js)
+    // ---- the next turn, for the line of the job at the top (hud.js): js/gang/pilot.js
     const next = (g.stage === 'drive' || g.stage === 'shake') && task.far && !foot && !over ? g.pilot.next : null;
-    api.bend = next && next.distance < 400 ? (next.side > 0 ? 'l' : next.side < 0 ? 'r' : 'u') : '';
+    api.bend = next ? (next.side > 0 ? 'l' : next.side < 0 ? 'r' : 'u') : '';
     api.bendAt = next ? next.distance : 0;
     // the buttons of a phone light up for what is worth pressing now
     hud.hint('door', !!door && !(g.prize && foot && door.kind !== 'zlecenie' && door.kind !== 'bagaznik' && !g.prizeLeft) && !!(g.stage === 'getin' || g.blacha <= 0 || g.stage === 'talk' || g.stage === 'loot' || g.stage === 'open' || foot));
@@ -406,6 +408,7 @@ function createMarkers({ hud, surfaceY = null, camera }) {
     dn = 0;
     if (g.stage !== 'over') {
       for (const p of g.patrols.list) if (p.active && !p.down && (!p.post || Math.hypot(p.position.x - g.me.position.x, p.position.z - g.me.position.z) < 260)) put('cop', p.position.x, p.position.z, p.heading, p.post ? 42 : SEEN_RANGE, p.seen && !p.post);
+      if (g.trail?.on) for (const p of g.tails.hunting) put('tail', p.position.x, p.position.z, p.heading, 88, p.seen);
       for (const q of g.people.list) if (q.active && !q.dead && q.kind === 'gun' && (q.fight || Math.hypot(q.x - g.me.position.x, q.z - g.me.position.z) < 160)) put(q.boss ? 'boss' : 'gun', q.x, q.z, 0, 0, q.fight && q.seen);
       if (g.stage === 'loot' && g.bag.position.y > -10) put('bag', g.bag.position.x, g.bag.position.z);
       if (g.prize) { if (!g.inPrize) { const c = g.prizeAt(); put('car', c.x, c.z); } } else if (!g.inCar && g.blacha <= 0) { if (car) put('car', car.x, car.z); }

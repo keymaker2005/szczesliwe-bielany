@@ -403,6 +403,7 @@ class CityMapSystem {
     this.elMiniStreet = document.getElementById('minimap-street-label');
     this.miniStreetText = '';
     this.miniScale = RADAR_SCALE;
+    this.guide = null; // 2.0: a satnav instead of the radar, with a route of its own (js/gang/nav-map.js)
     this.miniCache = null; // { canvas, cx, cz, s, version }: the radar's ground layers, twice the radar's size
     const elCounts = document.getElementById('fullmap-counts');
     if (elCounts) elCounts.textContent = `${ROAD_NAME_COUNT} ulic · ${MAP_LANDMARKS.length} stacje M1`;
@@ -858,6 +859,7 @@ class CityMapSystem {
    * streets; the helicopter flies straight.
    */
   updateRoute() {
+    if (this.guide) { this.route = this.guide.route(); this.routePts = this.route ? this.route.pts : null; return; }
     if (!this.waypoint) { this.route = null; return; }
     const ent = this.controllerManager.getActiveEntity();
     const mode = this.controllerManager.activeMode;
@@ -872,6 +874,9 @@ class CityMapSystem {
     // no street route (or flying): a straight line
     this.routePts = this.route ? this.route.pts : [x, z, wp.x, wp.z];
   }
+
+  // changes when the buildings arrive: ground drawn before that is out of date
+  groundVersion() { return footprintLayers(this.allBlocks)?.version || 0; }
 
   update() {
     this.updateRoute();
@@ -904,6 +909,10 @@ class CityMapSystem {
     }
 
     const ent = this.controllerManager.getActiveEntity();
+    if (this.guide) {
+      this.guide.draw(ctx, { map: this, View: MapView, tone: MAP, arrow: drawPlayerArrow, goalMark: drawWaypoint, ent, w, h, dpr, others: this.getOthers?.() });
+      return;
+    }
     const px = ent.position.x;
     const pz = ent.position.z;
     // Ground-level radar shows ~800 m of the city; it zooms out as the camera climbs (helicopter)
